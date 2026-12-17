@@ -31,13 +31,41 @@ import html
 
 from flashx_ir import Document
 from flashx_ir.export_bundle import export_bundle
+from flashx_shell.properties import fields_for
+from flashx_shell.selection import selection_payload
 
 __all__ = ["surface_html"]
 
 
-def surface_html(doc: Document) -> str:
-    """Emit the editor surface HTML embedding the document's scene bundle."""
+def _fmt(v: float) -> str:
+    """Fixed 2-decimal formatting, trailing zeros stripped, locale-free
+    (same convention as flashx_ir.export_svg._fmt)."""
+    s = f"{float(v):.2f}".rstrip("0").rstrip(".")
+    if s in ("", "-", "-0"):
+        return "0"
+    return s
+
+
+def _field_value(value: object) -> str:
+    """Deterministic read-only field text: shared float formatting for
+    floats, empty string for None (absent IR value), str otherwise."""
+    if value is None:
+        return ""
+    if isinstance(value, float):
+        return _fmt(value)
+    return str(value)
+
+
+def surface_html(doc: Document, selection=None) -> str:
+    """Emit the editor surface HTML embedding the document's scene bundle.
+
+    rung005: an optional Selection (flashx_shell.selection.Selection)
+    adds the handle positions and selected ids to the selection-data
+    JSON layer; without one the layer still carries every instance bbox
+    so the page script (rung006 wiring) can hit-test and draw.
+    """
     bundle = export_bundle(doc)
+    payload = selection_payload(doc, selection)
     lines: list = []
     lines.append("<!DOCTYPE html>")
     lines.append("<html>")
@@ -60,6 +88,10 @@ def surface_html(doc: Document) -> str:
     lines.append("#panels { grid-column: 3; grid-row: 2 / 4; background: #d9d9d9; }")
     lines.append("#props { grid-column: 2 / 4; grid-row: 3; background: #e3e3e3; }")
     lines.append("#stage-frame { width: 100%; height: 100%; border: 0; }")
+    lines.append(
+        "#selection-overlay { position: absolute; top: 0; left: 0; "
+        "pointer-events: none; }"
+    )
     lines.append("</style>")
     lines.append("</head>")
     lines.append("<body>")
@@ -71,9 +103,34 @@ def surface_html(doc: Document) -> str:
         + html.escape(bundle, quote=True)
         + '"></iframe>'
     )
+    # rung005: selection overlay layer + JSON data the page script reads.
+    lines.append(
+        '<canvas id="selection-overlay" width="'
+        + str(doc.stage_width)
+        + '" height="'
+        + str(doc.stage_height)
+        + '"></canvas>'
+    )
+    lines.append(
+        '<script id="selection-data" type="application/json">'
+        + payload
+        + "</script>"
+    )
     lines.append("</div>")
     lines.append('<div id="panels">PANELS</div>')
-    lines.append('<div id="props">PROPERTIES</div>')
+    # rung005: props region renders the current field set read-only.
+    lines.append('<div id="props">')
+    for name, kind, value in fields_for(None, doc):
+        lines.append(
+            '<label class="prop" data-kind="'
+            + kind
+            + '"><span>'
+            + name
+            + '</span><input readonly value="'
+            + html.escape(_field_value(value), quote=True)
+            + '"></label>'
+        )
+    lines.append("</div>")
     lines.append("</body>")
     lines.append("</html>")
     return "\n".join(lines) + "\n"

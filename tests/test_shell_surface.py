@@ -107,6 +107,8 @@ else:
         "#panels { grid-column: 3; grid-row: 2 / 4; background: #d9d9d9; }\n"
         "#props { grid-column: 2 / 4; grid-row: 3; background: #e3e3e3; }\n"
         "#stage-frame { width: 100%; height: 100%; border: 0; }\n"
+        "#selection-overlay { position: absolute; top: 0; left: 0; "
+        "pointer-events: none; }\n"
         "</style>\n"
         "</head>\n"
         "<body>\n"
@@ -115,11 +117,51 @@ else:
         '<div id="stage">\n'
         '<iframe id="stage-frame" title="stage" srcdoc="'
     )
-    _CHROME_TAIL = (
+    # rung005 DELIBERATE MASTER UPDATE (one place, reviewed): the surface
+    # grew (a) a selection overlay layer — overlay canvas + selection-data
+    # JSON the page script reads — and (b) a props region rendering the
+    # document-level field set as read-only fields. The rung003 bundle
+    # bytes and the chrome head are unchanged; per-doc tails replace the
+    # single rung004 tail because the JSON layer differs per document.
+    _TAIL_EMPTY = (
         '"></iframe>\n'
+        '<canvas id="selection-overlay" width="550" height="400"></canvas>\n'
+        '<script id="selection-data" type="application/json">'
+        '{"handles":[],"instances":[],"selection":null}</script>\n'
         "</div>\n"
         '<div id="panels">PANELS</div>\n'
-        '<div id="props">PROPERTIES</div>\n'
+        '<div id="props">\n'
+        '<label class="prop" data-kind="number"><span>stage-width</span>'
+        '<input readonly value="550"></label>\n'
+        '<label class="prop" data-kind="number"><span>stage-height</span>'
+        '<input readonly value="400"></label>\n'
+        '<label class="prop" data-kind="number"><span>frame-rate</span>'
+        '<input readonly value="12"></label>\n'
+        '<label class="prop" data-kind="color"><span>background</span>'
+        '<input readonly value="#ffffff"></label>\n'
+        "</div>\n"
+        "</body>\n"
+        "</html>\n"
+    )
+
+    _TAIL_TRI = (
+        '"></iframe>\n'
+        '<canvas id="selection-overlay" width="200" height="100"></canvas>\n'
+        '<script id="selection-data" type="application/json">'
+        '{"handles":[],"instances":[{"bbox":["110","30","190","100"],'
+        '"depth":1,"layer":0}],"selection":null}</script>\n'
+        "</div>\n"
+        '<div id="panels">PANELS</div>\n'
+        '<div id="props">\n'
+        '<label class="prop" data-kind="number"><span>stage-width</span>'
+        '<input readonly value="200"></label>\n'
+        '<label class="prop" data-kind="number"><span>stage-height</span>'
+        '<input readonly value="100"></label>\n'
+        '<label class="prop" data-kind="number"><span>frame-rate</span>'
+        '<input readonly value="12"></label>\n'
+        '<label class="prop" data-kind="color"><span>background</span>'
+        '<input readonly value="#000000"></label>\n'
+        "</div>\n"
         "</body>\n"
         "</html>\n"
     )
@@ -177,8 +219,8 @@ else:
         "&lt;/html&gt;\n"
     )
 
-    _GOLDEN_EMPTY_SURFACE = _CHROME_HEAD + _EMPTY_BUNDLE_ESCAPED + _CHROME_TAIL
-    _GOLDEN_TRI_SURFACE = _CHROME_HEAD + _TRI_BUNDLE_ESCAPED + _CHROME_TAIL
+    _GOLDEN_EMPTY_SURFACE = _CHROME_HEAD + _EMPTY_BUNDLE_ESCAPED + _TAIL_EMPTY
+    _GOLDEN_TRI_SURFACE = _CHROME_HEAD + _TRI_BUNDLE_ESCAPED + _TAIL_TRI
 
     # ------------------------------------------------------------------
     # (a) exact bytes: empty document
