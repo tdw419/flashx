@@ -11,30 +11,30 @@ Ladder (digest watches `- Rung` status lines in this file):
   Layer (display-list depth slots), LibrarySymbol with nested Timeline,
   Keyframe/TweenSpan, QuadraticEdge (quadratic Bezier edges, native to
   SVG Q / canvas quadraticCurveTo and SWF CurvedEdgeRecord); JSON
-  round-trip tests. Status: QUEUED
+  round-trip tests. Status: LANDED
 - Rung R002: deterministic SVG exporter — IR -> SVG with byte-stable
-  output; golden-master fixture tests pin exact bytes. Status: QUEUED
+  output; golden-master fixture tests pin exact bytes. Status: LANDED
 - Rung R003: HTML5 canvas scene bundle exporter — IR -> deterministic
-  JS/HTML bundle; golden-master fixture tests. Status: QUEUED
+  JS/HTML bundle; golden-master fixture tests. Status: LANDED
 - Rung R004: editor shell skeleton per docs/SHELL_PROBE.md decision —
   stage canvas renders the IR; docked panel layout skeleton (tools left,
   timeline top, right panel column, bottom properties); render-only.
-  Status: QUEUED
+  Status: LANDED
 - Rung R005: stage selection grammar — click / shift-click / marquee,
   selection handles, per-type Properties field sets (per UI_SPEC layer 1
-  as measured). Status: QUEUED
+  as measured). Status: LANDED
 - Rung R006: core drawing tools — selection, rectangle, oval, line,
   pencil (quadratic edges), brush; context-dependent tool options row.
-  Status: QUEUED
+  Status: LANDED
 - Rung R007: timeline grammar — layer add/delete/rename/eye/lock, frames,
   keyframes (F5 frame / F6 keyframe / F7 blank keyframe), playhead scrub.
-  Status: QUEUED
+  Status: LANDED
 - Rung R008: tween spans — motion and shape tween model in the IR with
-  render-time interpolation; timeline span UI. Status: QUEUED
+  render-time interpolation; timeline span UI. Status: LANDED
 - Rung R009: panel wiring — Color Mixer, Color Swatches, Properties
-  inspector commit rules (Enter vs focus-out) per UI_SPEC grammar. Status: QUEUED
+  inspector commit rules (Enter vs focus-out) per UI_SPEC grammar. Status: LANDED
 - Rung R010: document save/load (clone's own JSON format) + end-to-end
-  fixture golden masters. Status: QUEUED
+  fixture golden masters. Status: LANDED
 
 Gray zone (explicit future rungs, not rot): SWF6 emitter over a documented
 subset; ActionScript panel; legacy document interop.
