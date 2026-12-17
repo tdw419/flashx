@@ -150,7 +150,7 @@ def main() -> int:
     ap.add_argument("--repo", required=True)
     ap.add_argument("--prompt", required=True)
     ap.add_argument("--run-dir", required=True)
-    ap.add_argument("--attempts", type=int, default=4)
+    ap.add_argument("--attempts", type=int, default=6)
     ap.add_argument("--timeout-s", type=float, default=600.0,
                     help="per-LLM-call timeout")
     args = ap.parse_args()
@@ -232,8 +232,13 @@ def main() -> int:
         if v.ok:
             state["card"] = card
             return Verdict(ok=True, passed=passed, total=total)
-        fails = [f"gate {g.gate} failed (rc={g.rc}): {g.detail or g.output_tail}"
-                 for g in gates if not g.passed]
+        def fmt(g):
+            base = f"gate {g.gate} failed (rc={g.rc}): {g.detail}"
+            tail = (g.output_tail or "").strip()
+            if tail:
+                base += "\nLAST OUTPUT (pytest/runner tail — fix these exact failures):\n" + tail[-1500:]
+            return base
+        fails = [fmt(g) for g in gates if not g.passed]
         return Verdict(ok=False, passed=passed, total=total,
                        failures=fails or [f"failed at {v.failed_gate}"])
 
