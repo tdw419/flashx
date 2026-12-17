@@ -1,0 +1,10 @@
+{
+  "last_fingerprint": null,
+  "ticks_total": 1,
+  "suppressed_total": 0,
+  "wakes_total": 0,
+  "consecutive_failures": 1,
+  "transient_failures": 0,
+  "parked": false,
+  "last_tick_ts": "2026-12-17T17:50:14.146867+00:00"
+}

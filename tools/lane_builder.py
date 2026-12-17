@@ -154,6 +154,10 @@ def main() -> int:
                     help="per-LLM-call timeout")
     args = ap.parse_args()
 
+    hfs_src = str(HFS_HOME / "src")
+    os.environ["PYTHONPATH"] = (
+        hfs_src + (os.pathsep + os.environ["PYTHONPATH"]
+                   if os.environ.get("PYTHONPATH") else ""))
     repo = Path(args.repo).resolve()
     run_dir = Path(args.run_dir).resolve()
     run_dir.mkdir(parents=True, exist_ok=True)
@@ -181,7 +185,7 @@ def main() -> int:
     git(repo, "commit", "-q", "-m", f"claim({rung}): {title}")
 
     def executor(task, feedback):
-        parts = [dispatch, CLEAN_ROOM_RULE, OUTPUT_FORMAT_RULE]
+        parts = [OUTPUT_FORMAT_RULE, CLEAN_ROOM_RULE, dispatch]
         if state["parse_error"]:
             parts.append("PREVIOUS ATTEMPT was rejected before verification "
                          f"with: {state['parse_error']}\nRe-emit in the "

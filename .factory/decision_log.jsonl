@@ -1,0 +1,2 @@
+{"actor": "operator", "rung_updated": {"rung": "rung001", "status": "IN_PROGRESS", "claimed_by": "flashx-builder"}, "ts": "2026-12-17T17:47:26.861875+00:00"}
+{"actor": "factory-tick", "tick_failed": {"rung": "rung001", "problem": "builder exit 1; verify gate RED", "verify": "RED", "transient": false, "head_before": "0fa5905bcc3f", "head_after": "784e774784ae"}, "ts": "2026-12-17T17:50:14.145822+00:00"}
