@@ -27,6 +27,7 @@ Clean-room law is injected into every prompt (see CLEAN_ROOM_RULE below).
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import re
 import subprocess
@@ -178,11 +179,23 @@ def main() -> int:
 
     # Claim the rung FIRST (binding lane rule [0]); own commit so the
     # later apply() (git add -A) cannot sweep an uncommitted queue edit.
+    # Resume-safe: an already-claimed rung (retry tick) skips the claim
+    # mutation entirely, and a no-op staging never commits.
     os.environ["HFS_LANE_BUILDER"] = "1"
-    factory_cli(repo, "ticket", "set", rung,
-                "--status", "IN_PROGRESS", "--claimed-by", "flashx-builder")
-    git(repo, "add", ".factory/queue_state.json")
-    git(repo, "commit", "-q", "-m", f"claim({rung}): {title}")
+    qstate = json.loads((repo / ".factory" / "queue_state.json").read_text())
+    r0 = qstate.get("rungs", {}).get(rung, {})
+    resuming = (r0.get("status") == "IN_PROGRESS"
+                and r0.get("claimed_by") == "flashx-builder")
+    if resuming:
+        print(f"[lane_builder] resuming claimed rung {rung}", flush=True)
+    else:
+        factory_cli(repo, "ticket", "set", rung,
+                    "--status", "IN_PROGRESS", "--claimed-by",
+                    "flashx-builder")
+        git(repo, "add", ".factory/queue_state.json")
+        if subprocess.run(["git", "-C", str(repo), "diff", "--cached",
+                           "--quiet"], capture_output=True).returncode != 0:
+            git(repo, "commit", "-q", "-m", f"claim({rung}): {title}")
 
     def executor(task, feedback):
         parts = [OUTPUT_FORMAT_RULE, CLEAN_ROOM_RULE, dispatch]
@@ -254,7 +267,9 @@ def main() -> int:
     factory_cli(repo, "ticket", "set", rung,
                 "--status", "LANDED", "--commit", sha[:12])
     git(repo, "add", ".factory/queue_state.json")
-    git(repo, "commit", "-q", "-m", f"land({rung}): {title} -> {sha[:12]}")
+    if subprocess.run(["git", "-C", str(repo), "diff", "--cached",
+                       "--quiet"], capture_output=True).returncode != 0:
+        git(repo, "commit", "-q", "-m", f"land({rung}): {title} -> {sha[:12]}")
     return 0
 
 
