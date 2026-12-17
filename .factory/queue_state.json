@@ -27,15 +27,15 @@
       "commit": "aff20d293dab"
     },
     "rung003": {
-      "status": "IN_PROGRESS",
+      "status": "LANDED",
       "title": "HTML5 canvas scene bundle exporter",
       "ticket": ".factory/tickets/rung003.md",
       "receipt": ".factory/receipts/rung003_RECEIPT.md",
       "claimed_by": "flashx-builder",
       "opened": "2026-12-17T19:46:31.080927+00:00",
       "claimed_at": "2026-12-17T19:47:29.868336+00:00",
-      "landed_at": null,
-      "commit": null
+      "landed_at": "2026-12-17T19:52:28.539595+00:00",
+      "commit": "e0b28f154ecc"
     }
   },
   "infra_notes": [],
