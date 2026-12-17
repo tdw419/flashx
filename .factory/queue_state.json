@@ -60,13 +60,13 @@
       "commit": "0d6141804f84"
     },
     "rung006": {
-      "status": "OPEN",
+      "status": "IN_PROGRESS",
       "title": "core drawing tools",
       "ticket": ".factory/tickets/rung006.md",
       "receipt": ".factory/receipts/rung006_RECEIPT.md",
-      "claimed_by": null,
+      "claimed_by": "flashx-builder",
       "opened": "2026-12-17T20:21:47.160131+00:00",
-      "claimed_at": null,
+      "claimed_at": "2026-12-17T20:22:47.198444+00:00",
       "landed_at": null,
       "commit": null
     }
