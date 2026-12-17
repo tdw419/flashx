@@ -91,6 +91,17 @@
       "claimed_at": "2026-12-17T20:46:36.954181+00:00",
       "landed_at": "2026-12-17T21:01:21.406297+00:00",
       "commit": "846ce6e7a6a3"
+    },
+    "rung009": {
+      "status": "OPEN",
+      "title": "panel wiring",
+      "ticket": ".factory/tickets/rung009.md",
+      "receipt": ".factory/receipts/rung009_RECEIPT.md",
+      "claimed_by": null,
+      "opened": "2026-12-17T21:03:46.984304+00:00",
+      "claimed_at": null,
+      "landed_at": null,
+      "commit": null
     }
   },
   "infra_notes": [],
