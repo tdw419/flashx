@@ -304,11 +304,12 @@ else:
             {"bbox": ["50", "0", "150", "100"], "depth": 2, "layer": 0},
         ]
         # document-level (no selection) props region is the stage field set
+        # (rung009: fields are editable inputs carrying data-field/data-kind)
         props = out[out.index('<div id="props">') :]
-        assert '<span>stage-width</span><input readonly value="200">' in props
-        assert '<span>stage-height</span><input readonly value="100">' in props
-        assert '<span>frame-rate</span><input readonly value="12">' in props
-        assert '<span>background</span><input readonly value="#000000">' in props
+        assert '<span>stage-width</span><input data-field="stage-width" data-kind="number" value="200">' in props
+        assert '<span>stage-height</span><input data-field="stage-height" data-kind="number" value="100">' in props
+        assert '<span>frame-rate</span><input data-field="frame-rate" data-kind="number" value="12">' in props
+        assert '<span>background</span><input data-field="background" data-kind="color" value="#000000">' in props
 
     def test_surface_emits_handle_positions_for_active_selection():
         sel = Selection(_sq_doc())

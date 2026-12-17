@@ -32,6 +32,15 @@ import json
 
 from flashx_ir import Document
 from flashx_ir.export_bundle import export_bundle
+from flashx_shell.panels import (
+    MIXER_MODES,
+    SWATCH_COLS,
+    SWATCH_ROWS,
+    commit_payload,
+    hex_of,
+    mixer_state,
+    swatch_at,
+)
 from flashx_shell.properties import fields_for
 from flashx_shell.selection import selection_payload
 from flashx_shell.timeline import FRAME_WINDOW
@@ -280,6 +289,62 @@ _TWEEN_RUNNER_JS = (
 )
 
 
+# rung009: the Properties commit-rule page script (plain JS, self-
+# contained) — mirrors flashx_shell.panels.commit/revert semantics
+# exactly: fxCanonical normalizes an edit to the canonical committed text
+# (number -> fixed 2-decimal format with trailing zeros stripped, matching
+# panels._fmt; color -> lowercase #rrggbb, unparseable -> null), fxCommit
+# applies the enter/focus-out rules (Enter commits immediately; focus-out
+# no-ops when the text equals the last committed value, otherwise commits
+# only if it parses; unparseable edits no-op), fxRevert is the Esc path
+# and NEVER commits — it only carries the committed text back. Both sides
+# are deterministic over the commit-data JSON payload.
+_COMMIT_RULES_JS = (
+    "\n"
+    "function fxNumFmt(v) {\n"
+    "  var s = v.toFixed(2);\n"
+    "  while (s.length > 0 && s.charAt(s.length - 1) === \"0\") { s = s.slice(0, -1); }\n"
+    "  if (s.charAt(s.length - 1) === \".\") { s = s.slice(0, -1); }\n"
+    "  if (s === \"\" || s === \"-\" || s === \"-0\") { s = \"0\"; }\n"
+    "  return s;\n"
+    "}\n"
+    "function fxCanonical(kind, text) {\n"
+    "  text = String(text);\n"
+    "  if (kind === \"number\") {\n"
+    "    var v = parseFloat(text);\n"
+    "    if (isNaN(v) || v === Infinity || v === -Infinity) { return null; }\n"
+    "    return fxNumFmt(v);\n"
+    "  }\n"
+    "  if (kind === \"color\") {\n"
+    "    if (!/^#[0-9a-fA-F]{6}$/.test(text)) { return null; }\n"
+    "    return text.toLowerCase();\n"
+    "  }\n"
+    "  return null;\n"
+    "}\n"
+    "function fxCommit(data, field, value, key) {\n"
+    "  for (var i = 0; i < data.fields.length; i++) {\n"
+    "    var f = data.fields[i];\n"
+    "    if (f.field !== field) { continue; }\n"
+    "    if (key === \"focus-out\" && String(value) === f.committed) {\n"
+    "      return [\"noop\", field, String(value)];\n"
+    "    }\n"
+    "    var c = fxCanonical(f.kind, value);\n"
+    "    if (c === null) { return [\"noop\", field, String(value)]; }\n"
+    "    f.committed = c;\n"
+    "    return [\"commit\", field, c];\n"
+    "  }\n"
+    "  return [\"noop\", field, String(value)];\n"
+    "}\n"
+    "function fxRevert(data, field) {\n"
+    "  for (var i = 0; i < data.fields.length; i++) {\n"
+    "    var f = data.fields[i];\n"
+    "    if (f.field === field) { return [\"revert\", field, f.committed]; }\n"
+    "  }\n"
+    "  return [\"revert\", field, \"\"];\n"
+    "}\n"
+)
+
+
 def _timeline_html(doc: Document) -> str:
     """Emit the timeline region: one row per layer (top of the stack
     first), each with name, eye and lock gate cells and the first
@@ -388,6 +453,12 @@ def surface_html(doc: Document, selection=None, active_tool: str = "selection") 
     lines.append(".cell.span.motion { background: #99ccff; }")
     lines.append(".cell.span.shape { background: #ccffcc; }")
     lines.append("#playhead { color: #cc0000; font-weight: bold; }")
+    # rung009: right-column panel grammar (mixer + swatch grid cells).
+    lines.append(".mixer-title, .swatches-title { font-weight: bold; }")
+    lines.append(
+        ".swatch { display: inline-block; width: 12px; height: 12px; "
+        "margin: 0 1px; }"
+    )
     lines.append("</style>")
     lines.append("</head>")
     lines.append("<body>")
@@ -457,8 +528,58 @@ def surface_html(doc: Document, selection=None, active_tool: str = "selection") 
             + '"></label>'
         )
     lines.append("</div>")
+    # rung009: Color Mixer (UI_SPEC §1) — mode dropdown, fill/stroke
+    # wells, R/G/B triplet inputs, Alpha %, hex readout. All values come
+    # from the panels.py model (mixer_state/hex_of) — no invented state.
+    mixer = mixer_state()
+    lines.append('<div class="mixer">')
+    lines.append('<span class="mixer-title">Color Mixer</span>')
+    lines.append('<select class="mixer-mode">')
+    for mode in MIXER_MODES:
+        sel = ' selected="selected"' if mode == mixer["mode"] else ""
+        lines.append("<option" + sel + ">" + mode + "</option>")
+    lines.append("</select>")
+    lines.append('<span class="well" data-well="fill"></span>')
+    lines.append('<span class="well" data-well="stroke"></span>')
+    for label, channel in (("R", "r"), ("G", "g"), ("B", "b")):
+        lines.append(
+            '<label class="mixer-channel"><span>'
+            + label
+            + '</span><input class="mixer-channel-input" data-channel="'
+            + channel
+            + '" value="'
+            + str(mixer[channel])
+            + '"></label>'
+        )
+    lines.append(
+        '<label class="mixer-alpha"><span>Alpha %</span>'
+        '<input class="mixer-alpha-input" value="' + str(mixer["alpha"]) + '"></label>'
+    )
+    mixer_hex = hex_of(mixer)
+    lines.append(
+        '<span class="mixer-hex" data-hex="' + mixer_hex + '">' + mixer_hex + "</span>"
+    )
     lines.append("</div>")
-    # rung005: props region renders the current field set read-only.
+    # rung009: Color Swatches (UI_SPEC §1) — the fixed 8x6 documented grid
+    # from panels.py, one cell per swatch with its computed color.
+    lines.append('<div class="swatches">')
+    lines.append('<span class="swatches-title">Color Swatches</span>')
+    for row in range(SWATCH_ROWS):
+        for col in range(SWATCH_COLS):
+            lines.append(
+                '<span class="swatch" data-row="' + str(row)
+                + '" data-col="' + str(col)
+                + '" style="background: ' + swatch_at(row, col) + ';"></span>'
+            )
+    lines.append("</div>")
+    lines.append("</div>")
+    # rung009: props region fields are EDITABLE and wired to the commit
+    # rules (UI_SPEC §3 item 5): each input carries data-field/data-kind,
+    # the last-committed values ride as page-script data (commit-data
+    # JSON, canonical text forms from panels.commit_payload), and the
+    # page script mirrors the Python commit semantics exactly — Enter
+    # commits immediately, focus-out commits only when the text differs
+    # from the canonical committed text, Esc reverts and never commits.
     lines.append('<div id="props">')
     for name, kind, value in fields_for(None, doc):
         lines.append(
@@ -466,10 +587,20 @@ def surface_html(doc: Document, selection=None, active_tool: str = "selection") 
             + kind
             + '"><span>'
             + name
-            + '</span><input readonly value="'
+            + '</span><input data-field="'
+            + name
+            + '" data-kind="'
+            + kind
+            + '" value="'
             + html.escape(_field_value(value), quote=True)
             + '"></label>'
         )
+    lines.append(
+        '<script id="commit-data" type="application/json">'
+        + commit_payload(None, doc)
+        + "</script>"
+    )
+    lines.append('<script id="commit-rules">' + _COMMIT_RULES_JS + "</script>")
     lines.append("</div>")
     lines.append("</body>")
     lines.append("</html>")
