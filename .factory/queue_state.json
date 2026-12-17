@@ -82,15 +82,15 @@
       "commit": "f60a39a2b97a"
     },
     "rung008": {
-      "status": "IN_PROGRESS",
+      "status": "LANDED",
       "title": "tween spans",
       "ticket": ".factory/tickets/rung008.md",
       "receipt": ".factory/receipts/rung008_RECEIPT.md",
       "claimed_by": "flashx-builder",
       "opened": "2026-12-17T20:45:37.184516+00:00",
       "claimed_at": "2026-12-17T20:46:36.954181+00:00",
-      "landed_at": null,
-      "commit": null
+      "landed_at": "2026-12-17T21:01:21.406297+00:00",
+      "commit": "846ce6e7a6a3"
     }
   },
   "infra_notes": [],
