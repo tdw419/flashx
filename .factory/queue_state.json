@@ -69,6 +69,17 @@
       "claimed_at": "2026-12-17T20:22:47.198444+00:00",
       "landed_at": "2026-12-17T20:32:09.517555+00:00",
       "commit": "23691b7bd2bd"
+    },
+    "rung007": {
+      "status": "OPEN",
+      "title": "timeline grammar",
+      "ticket": ".factory/tickets/rung007.md",
+      "receipt": ".factory/receipts/rung007_RECEIPT.md",
+      "claimed_by": null,
+      "opened": "2026-12-17T20:34:28.267438+00:00",
+      "claimed_at": null,
+      "landed_at": null,
+      "commit": null
     }
   },
   "infra_notes": [],
