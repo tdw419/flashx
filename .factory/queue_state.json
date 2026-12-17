@@ -104,13 +104,13 @@
       "commit": "d2292a78db5c"
     },
     "rung010": {
-      "status": "OPEN",
+      "status": "IN_PROGRESS",
       "title": "document save/load + e2e golden masters",
       "ticket": ".factory/tickets/rung010.md",
       "receipt": ".factory/receipts/rung010_RECEIPT.md",
-      "claimed_by": null,
+      "claimed_by": "flashx-builder",
       "opened": "2026-12-17T21:32:54.511936+00:00",
-      "claimed_at": null,
+      "claimed_at": "2026-12-17T21:33:53.617721+00:00",
       "landed_at": null,
       "commit": null
     }
