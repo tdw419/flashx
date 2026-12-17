@@ -58,6 +58,17 @@
       "claimed_at": "2026-12-17T20:04:23.860069+00:00",
       "landed_at": "2026-12-17T20:19:21.582014+00:00",
       "commit": "0d6141804f84"
+    },
+    "rung006": {
+      "status": "OPEN",
+      "title": "core drawing tools",
+      "ticket": ".factory/tickets/rung006.md",
+      "receipt": ".factory/receipts/rung006_RECEIPT.md",
+      "claimed_by": null,
+      "opened": "2026-12-17T20:21:47.160131+00:00",
+      "claimed_at": null,
+      "landed_at": null,
+      "commit": null
     }
   },
   "infra_notes": [],
