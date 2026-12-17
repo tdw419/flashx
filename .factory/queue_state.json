@@ -102,6 +102,17 @@
       "claimed_at": "2026-12-17T21:04:45.934565+00:00",
       "landed_at": "2026-12-17T21:30:33.896759+00:00",
       "commit": "d2292a78db5c"
+    },
+    "rung010": {
+      "status": "OPEN",
+      "title": "document save/load + e2e golden masters",
+      "ticket": ".factory/tickets/rung010.md",
+      "receipt": ".factory/receipts/rung010_RECEIPT.md",
+      "claimed_by": null,
+      "opened": "2026-12-17T21:32:54.511936+00:00",
+      "claimed_at": null,
+      "landed_at": null,
+      "commit": null
     }
   },
   "infra_notes": [],
