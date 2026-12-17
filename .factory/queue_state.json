@@ -25,6 +25,17 @@
       "claimed_at": "2026-12-17T19:39:11.619441+00:00",
       "landed_at": "2026-12-17T19:44:06.223006+00:00",
       "commit": "aff20d293dab"
+    },
+    "rung003": {
+      "status": "OPEN",
+      "title": "HTML5 canvas scene bundle exporter",
+      "ticket": ".factory/tickets/rung003.md",
+      "receipt": ".factory/receipts/rung003_RECEIPT.md",
+      "claimed_by": null,
+      "opened": "2026-12-17T19:46:31.080927+00:00",
+      "claimed_at": null,
+      "landed_at": null,
+      "commit": null
     }
   },
   "infra_notes": [],
