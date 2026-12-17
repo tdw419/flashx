@@ -32,6 +32,7 @@ import json
 
 from flashx_ir import Document
 from flashx_ir.export_bundle import export_bundle
+from flashx_ir.persistence import canonical_text
 from flashx_shell.panels import (
     MIXER_MODES,
     SWATCH_COLS,
@@ -76,6 +77,30 @@ def _option_value(kind: str, default: object) -> str:
     if kind == "number":
         return _fmt(default)
     return str(default)
+
+
+# rung010: document save/load entrypoints for the emitted page (mirrors
+# flashx_ir.persistence exactly): fxSerialize() returns the canonical
+# format string (the same bytes persistence.save writes, embedded as
+# document-data JSON); fxLoad(text) validates the envelope header —
+# unknown format or a version this build does not read (forward versions
+# included) throws, never silently misparses.
+_DOC_IO_JS = (
+    "\n"
+    "function fxSerialize() {\n"
+    "  return document.getElementById(\"document-data\").textContent;\n"
+    "}\n"
+    "function fxLoad(text) {\n"
+    "  var obj = JSON.parse(text);\n"
+    "  if (obj.format !== \"flashx-json\") {\n"
+    "    throw new Error(\"unknown format: \" + String(obj.format));\n"
+    "  }\n"
+    "  if (obj.version !== 1) {\n"
+    "    throw new Error(\"unsupported version: \" + String(obj.version));\n"
+    "  }\n"
+    "  return obj.document;\n"
+    "}\n"
+)
 
 
 # ----------------------------------------------------------------------
@@ -601,6 +626,18 @@ def surface_html(doc: Document, selection=None, active_tool: str = "selection") 
         + "</script>"
     )
     lines.append('<script id="commit-rules">' + _COMMIT_RULES_JS + "</script>")
+    # rung010: document save/load entrypoints. The canonical format text
+    # (exactly what flashx_ir.persistence.save writes) rides as
+    # document-data page-script JSON; the serialize button and the
+    # document-io script (fxSerialize/fxLoad) expose it — save/load
+    # entrypoints are callable functions, no UI file dialogs.
+    lines.append('<button id="serialize-doc">serialize</button>')
+    lines.append(
+        '<script id="document-data" type="application/json">'
+        + canonical_text(doc)
+        + "</script>"
+    )
+    lines.append('<script id="document-io">' + _DOC_IO_JS + "</script>")
     lines.append("</div>")
     lines.append("</body>")
     lines.append("</html>")

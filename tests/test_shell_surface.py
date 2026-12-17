@@ -331,6 +331,154 @@ else:
         "}\n"
     )
 
+    # rung010 DELIBERATE MASTER UPDATE (one place, reviewed): the props
+    # region now carries the document save/load entrypoints — the
+    # serialize button, the canonical format text as document-data JSON
+    # (exactly the bytes flashx_ir.persistence.save writes), and the
+    # document-io page script (fxSerialize/fxLoad) mirroring
+    # persistence.load's header validation. Bundle bytes unchanged.
+    _DOC_IO_GOLDEN = (
+        "\n"
+        "function fxSerialize() {\n"
+        "  return document.getElementById(\"document-data\").textContent;\n"
+        "}\n"
+        "function fxLoad(text) {\n"
+        "  var obj = JSON.parse(text);\n"
+        "  if (obj.format !== \"flashx-json\") {\n"
+        "    throw new Error(\"unknown format: \" + String(obj.format));\n"
+        "  }\n"
+        "  if (obj.version !== 1) {\n"
+        "    throw new Error(\"unsupported version: \" + String(obj.version));\n"
+        "  }\n"
+        "  return obj.document;\n"
+        "}\n"
+    )
+    _CANONICAL_EMPTY = (
+        '{\n'
+        '  "document": {\n'
+        '    "background_color": {\n'
+        '      "a": 255,\n'
+        '      "b": 255,\n'
+        '      "g": 255,\n'
+        '      "r": 255\n'
+        '    },\n'
+        '    "frame_rate": 12,\n'
+        '    "scene": {\n'
+        '      "layers": [],\n'
+        '      "library": {}\n'
+        '    },\n'
+        '    "stage_height": 400,\n'
+        '    "stage_width": 550\n'
+        '  },\n'
+        '  "format": "flashx-json",\n'
+        '  "version": 1\n'
+        '}\n'
+    )
+    _CANONICAL_TRI = (
+        '{\n'
+        '  "document": {\n'
+        '    "background_color": {\n'
+        '      "a": 255,\n'
+        '      "b": 0,\n'
+        '      "g": 0,\n'
+        '      "r": 0\n'
+        '    },\n'
+        '    "frame_rate": 12,\n'
+        '    "scene": {\n'
+        '      "layers": [\n'
+        '        {\n'
+        '          "locked": false,\n'
+        '          "name": "bottom",\n'
+        '          "slots": {\n'
+        '            "1": {\n'
+        '              "alpha": 255.0,\n'
+        '              "depth": 1,\n'
+        '              "symbol_name": "tri",\n'
+        '              "transform": {\n'
+        '                "a": 1.0,\n'
+        '                "b": 0.0,\n'
+        '                "c": 0.0,\n'
+        '                "d": 1.0,\n'
+        '                "tx": 100.0,\n'
+        '                "ty": 20.0\n'
+        '              }\n'
+        '            }\n'
+        '          },\n'
+        '          "timeline": {\n'
+        '            "frame_count": 1,\n'
+        '            "keyframes": [],\n'
+        '            "spans": []\n'
+        '          },\n'
+        '          "visible": true\n'
+        '        }\n'
+        '      ],\n'
+        '      "library": {\n'
+        '        "tri": {\n'
+        '          "name": "tri",\n'
+        '          "timeline": {\n'
+        '            "frame_count": 1,\n'
+        '            "keyframes": [\n'
+        '              {\n'
+        '                "blank": false,\n'
+        '                "index": 0,\n'
+        '                "placements": [],\n'
+        '                "shapes": [\n'
+        '                  {\n'
+        '                    "fill": {\n'
+        '                      "a": 255,\n'
+        '                      "b": 0,\n'
+        '                      "g": 0,\n'
+        '                      "r": 255\n'
+        '                    },\n'
+        '                    "outline": [\n'
+        '                      {\n'
+        '                        "control": {\n'
+        '                          "x": 10.0,\n'
+        '                          "y": 10.0\n'
+        '                        },\n'
+        '                        "end": {\n'
+        '                          "x": 90.0,\n'
+        '                          "y": 10.0\n'
+        '                        }\n'
+        '                      },\n'
+        '                      {\n'
+        '                        "control": {\n'
+        '                          "x": 90.0,\n'
+        '                          "y": 10.0\n'
+        '                        },\n'
+        '                        "end": {\n'
+        '                          "x": 50.0,\n'
+        '                          "y": 80.0\n'
+        '                        }\n'
+        '                      },\n'
+        '                      {\n'
+        '                        "control": {\n'
+        '                          "x": 50.0,\n'
+        '                          "y": 80.0\n'
+        '                        },\n'
+        '                        "end": {\n'
+        '                          "x": 10.0,\n'
+        '                          "y": 10.0\n'
+        '                        }\n'
+        '                      }\n'
+        '                    ]\n'
+        '                  }\n'
+        '                ]\n'
+        '              }\n'
+        '            ],\n'
+        '            "spans": []\n'
+        '          }\n'
+        '        }\n'
+        '      }\n'
+        '    },\n'
+        '    "stage_height": 100,\n'
+        '    "stage_width": 200\n'
+        '  },\n'
+        '  "format": "flashx-json",\n'
+        '  "version": 1\n'
+        '}\n'
+    )
+
     _TAIL_EMPTY = (
         "\"></iframe>\n"
         "<canvas id=\"selection-overlay\" width=\"550\" height=\"400\"></canvas>\n"
@@ -586,6 +734,13 @@ else:
         "  return [\"revert\", field, \"\"];\n"
         "}\n"
         "</script>\n"
+        "<button id=\"serialize-doc\">serialize</button>\n"
+        '<script id="document-data" type="application/json">'
+        + _CANONICAL_EMPTY
+        + "</script>\n"
+        "<script id=\"document-io\">"
+        + _DOC_IO_GOLDEN
+        + "</script>\n"
         "</div>\n"
         "</body>\n"
         "</html>\n"
@@ -846,6 +1001,13 @@ else:
         "  return [\"revert\", field, \"\"];\n"
         "}\n"
         "</script>\n"
+        "<button id=\"serialize-doc\">serialize</button>\n"
+        '<script id="document-data" type="application/json">'
+        + _CANONICAL_TRI
+        + "</script>\n"
+        "<script id=\"document-io\">"
+        + _DOC_IO_GOLDEN
+        + "</script>\n"
         "</div>\n"
         "</body>\n"
         "</html>\n"
