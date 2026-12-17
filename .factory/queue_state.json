@@ -16,13 +16,13 @@
       "commit": "1a32fcfe9c5e"
     },
     "rung002": {
-      "status": "OPEN",
+      "status": "IN_PROGRESS",
       "title": "deterministic SVG exporter",
       "ticket": ".factory/tickets/rung002.md",
       "receipt": ".factory/receipts/rung002_RECEIPT.md",
-      "claimed_by": null,
+      "claimed_by": "flashx-builder",
       "opened": "2026-12-17T19:38:08.355305+00:00",
-      "claimed_at": null,
+      "claimed_at": "2026-12-17T19:39:11.619441+00:00",
       "landed_at": null,
       "commit": null
     }
