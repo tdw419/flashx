@@ -89,6 +89,71 @@ class LanedPatchPipeline(PatchPipeline):
         super()._check_tick_lock()
 
 
+def normalize_generator_output(raw: str) -> str:
+    """Extract the final solution slice from a chatty generator transcript.
+
+    Agent CLIs wrap their answer in UI chrome; the ```test / ```patch
+    markers may sit mid-line, which the line-anchored fence scanner
+    correctly ignores. Cut to the LAST ```test marker, keep everything
+    through the patch block's closing fence line, so the scanner sees
+    exactly two line-start blocks.
+    """
+    ti = raw.rfind("```test")
+    if ti == -1:
+        return raw
+    pi = raw.find("```patch", ti)
+    if pi == -1:
+        return raw[ti:]
+    m = re.search(r"^`{3,}[ \t]*\r?$", raw[pi + 8:], re.M)
+    return raw[ti:pi + 8 + m.end()] if m else raw[ti:]
+
+
+def salvage_worktree(wt: str, base: str) -> str | None:
+    """Worktree-diff salvage: if the generator transcript has no parseable
+    solution but the agent DID change its throwaway worktree, synthesize
+    the proposal from that diff (vs the pre-generator base, so agent
+    commits count). The gates still judge it: the test block is an
+    auto-RED wrapper (find_spec branch) that exec's the agent's own test
+    sources, and the patch block is the worktree diff (repro path and
+    .factory excluded).
+    """
+    def g(*argv: str) -> str:
+        return subprocess.run(["git", "-C", wt, *argv], capture_output=True,
+                              text=True).stdout
+
+    g("add", "-A")
+    diff = g("diff", base, "--", ".",
+             ":(exclude)tests/test_ai_repro.py", ":(exclude).factory")
+    if not diff.strip():
+        return None
+    names = [n for n in g("diff", base, "--name-only").split()
+             if n.endswith(".py")]
+    pkgs = sorted({n.split("/")[1] for n in names
+                   if n.startswith("src/") and n.count("/") >= 2})
+    test_srcs = [(n, Path(wt, n).read_text()) for n in sorted(names)
+                 if n.startswith("tests/") and Path(wt, n).is_file()
+                 and Path(n).name != "test_ai_repro.py"]
+    if not test_srcs:
+        return None
+    lines = [
+        "import importlib.util as _ilu",
+        f"_pkgs = {pkgs!r}",
+        "_missing = [p for p in _pkgs if _ilu.find_spec(p) is None]",
+        "if _missing:",
+        "    def test_red_leg():",
+        "        assert False, f'auto-RED leg: packages absent on HEAD: {_missing}'",
+        "else:",
+    ]
+    sources = [src for _, src in test_srcs]
+    lines.append(f"    _sources = {sources!r}")
+    lines.append(
+        "    for _s in _sources:")
+    lines.append(
+        "        exec(compile(_s, '<generator_test>', 'exec'), globals())")
+    return ("```test\n" + "\n".join(lines) + "\n```\n"
+            "```patch\n" + diff.strip() + "\n```")
+
+
 def factory_cli(repo: Path, *argv: str) -> None:
     """Run a software_factory verb against this repo (ticket set ...)."""
     env = dict(os.environ, PYTHONPATH=str(SF_HOME / "src") if (SF_HOME / "src").is_dir() else str(SF_HOME))
@@ -199,6 +264,12 @@ def main() -> int:
 
     def executor(task, feedback):
         parts = [OUTPUT_FORMAT_RULE, CLEAN_ROOM_RULE, dispatch]
+        parts.append(
+            "ECONOMY: cap yourself at ~25 tool calls. Do not run the full "
+            "suite repeatedly; write the tests, implement, run the targeted "
+            "tests once, fix, then FINISH. Your final assistant message "
+            "MUST be exactly the two fenced blocks (```test then ```patch) "
+            "and nothing else — no preamble, no summary, no session notes.")
         if state["parse_error"]:
             parts.append("PREVIOUS ATTEMPT was rejected before verification "
                          f"with: {state['parse_error']}\nRe-emit in the "
@@ -219,19 +290,40 @@ def main() -> int:
             # the real repo stays byte-identical until the explicit apply
             # gate. stdout is the proposal; same gates judge it.
             from harness_first.pipeline.llm import generator_workdir
-            budget = int(os.environ.get("HFS_BUILDER_CLI_BUDGET", "600"))
+            budget = int(os.environ.get("HFS_BUILDER_CLI_BUDGET", "1200"))
             argv = ["hermes", "chat", "--query-file", str(pf),
                     "--oneshot", "--yolo", "--format", "text",
+                    "--max-turns", "30",
                     "--run-budget", str(budget)]
+            base = git(repo, "rev-parse", "HEAD")
             with generator_workdir(str(repo)) as wt:
-                r = subprocess.run(argv, cwd=wt, capture_output=True,
-                                   text=True, timeout=budget + 120)
-            if r.returncode != 0 and not r.stdout.strip():
-                raise LLMError(f"hermes generator rc={r.returncode}: "
-                               f"{r.stderr[-400:]}")
-            (run_dir / f"attempt_out_{len(state['hist']) - 1}.txt").write_text(
-                r.stdout)
-            return r.stdout
+                try:
+                    r = subprocess.run(argv, cwd=wt, capture_output=True,
+                                       text=True, timeout=budget + 120)
+                except subprocess.TimeoutExpired as exc:
+                    out = (exc.stdout or "")
+                    if isinstance(out, bytes):
+                        out = out.decode("utf-8", "replace")
+                    print(f"[lane_builder] generator timeout at {budget}s; "
+                          "salvaging partial stdout", flush=True)
+                    r = None
+                    stdout = out
+                else:
+                    stdout = r.stdout
+                if r is not None and r.returncode != 0 and not stdout.strip():
+                    raise LLMError(f"hermes generator rc={r.returncode}: "
+                                   f"{r.stderr[-400:]}")
+                sol = normalize_generator_output(stdout)
+                try:
+                    parse_solution(sol)
+                    proposal_text = sol
+                except ProposalFormatError:
+                    proposal_text = salvage_worktree(wt, base) or sol
+                (run_dir / f"attempt_out_{len(state['hist']) - 1}.txt"
+                 ).write_text(stdout)
+                (run_dir / f"attempt_proposal_{len(state['hist']) - 1}.txt"
+                 ).write_text(proposal_text)
+                return proposal_text
         return complete(cfg, prompt, timeout_s=args.timeout_s)
 
     def verifier_fn(task, output):
