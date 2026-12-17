@@ -14,6 +14,17 @@
       "claimed_at": "2026-12-17T17:47:26.860821+00:00",
       "landed_at": "2026-12-17T19:34:27.401552+00:00",
       "commit": "1a32fcfe9c5e"
+    },
+    "rung002": {
+      "status": "OPEN",
+      "title": "deterministic SVG exporter",
+      "ticket": ".factory/tickets/rung002.md",
+      "receipt": ".factory/receipts/rung002_RECEIPT.md",
+      "claimed_by": null,
+      "opened": "2026-12-17T19:38:08.355305+00:00",
+      "claimed_at": null,
+      "landed_at": null,
+      "commit": null
     }
   },
   "infra_notes": [],
