@@ -263,6 +263,15 @@ def main() -> int:
             git(repo, "commit", "-q", "-m", f"claim({rung}): {title}")
 
     def executor(task, feedback):
+        primed = os.environ.get("HFS_PRIMED_PROPOSAL")
+        if primed:
+            # Salvage replay: a proposal extracted from a previous
+            # generator run (e.g. a containment-breach salvage) is fed
+            # straight into the normal gated flow. The gates still judge
+            # every byte; nothing here skips RED/GREEN/SUITE or apply().
+            print(f"[lane_builder] primed proposal: {primed} "
+                  "(salvage replay; gates still judge)", flush=True)
+            return Path(primed).read_text()
         parts = [OUTPUT_FORMAT_RULE, CLEAN_ROOM_RULE, dispatch]
         parts.append(
             "ECONOMY: cap yourself at ~25 tool calls. Do not run the full "
@@ -279,6 +288,12 @@ def main() -> int:
                          "Fix the named failures without regressing the "
                          "checks that already passed.")
         prompt = "\n\n".join(parts)
+        # Containment: the generator prompt must NEVER carry the real
+        # repo path — a yolo agent follows absolute paths and will edit
+        # the protected tree (observed breach, tick 8). Rewrite repo
+        # paths to a placeholder; the cli transport swaps in the
+        # throwaway worktree path instead.
+        prompt = prompt.replace(str(repo), "{GENERATOR_ROOT}")
         attempt = task.id  # rung id; attempts distinguished by feedback
         pf = run_dir / f"prompt_{attempt}_{len(state.get('hist', []))}.txt"
         state.setdefault("hist", []).append(pf.name)
@@ -291,12 +306,14 @@ def main() -> int:
             # gate. stdout is the proposal; same gates judge it.
             from harness_first.pipeline.llm import generator_workdir
             budget = int(os.environ.get("HFS_BUILDER_CLI_BUDGET", "1200"))
-            argv = ["hermes", "chat", "--query-file", str(pf),
-                    "--oneshot", "--yolo", "--format", "text",
-                    "--max-turns", "30",
-                    "--run-budget", str(budget)]
             base = git(repo, "rev-parse", "HEAD")
             with generator_workdir(str(repo)) as wt:
+                gpf = run_dir / f"{pf.stem}_wt.txt"
+                gpf.write_text(prompt.replace("{GENERATOR_ROOT}", str(wt)))
+                argv = ["hermes", "chat", "--query-file", str(gpf),
+                        "--oneshot", "--yolo", "--format", "text",
+                        "--max-turns", "30",
+                        "--run-budget", str(budget)]
                 try:
                     r = subprocess.run(argv, cwd=wt, capture_output=True,
                                        text=True, timeout=budget + 120)
