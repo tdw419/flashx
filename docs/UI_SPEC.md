@@ -98,15 +98,25 @@ TODO. Next capture passes, in priority order:
 TODO (capture invalid inputs: document size 0, negative fps, empty layer
 rename, etc.)
 
-## 6. Open decisions (need operator input before implementation rungs)
+## 6. Decisions (recorded)
 
-- OUTPUT FORMAT: byte-exact SWF emission is a monster (compressed tag
-  stream, era struct packing). Candidate postures: (a) clone emits SWF6
-  byte-exact for a subset, (b) clone emits a modern open format (SVG/
-  HTML5 canvas scene), (c) both. This is the biggest architecture fork —
-  decide before the stack probe.
-- SHELL/STACK: WebKitGTK shell (xdreamweaver precedent) vs native toolkit;
-  1-hour probe decides after the output-format call.
+- OUTPUT FORMAT (DECIDED 2026-12-17, confirmed via second-model review):
+  core rungs emit a MODERN OPEN FORMAT — deterministic SVG / HTML5-canvas
+  scene bundle; SWF6 emission is scheduled as an explicit LATER rung over
+  a documented subset. Rationale: bit-level SWF6 struct packing (RECT,
+  MATRIX, CXFORM, edge-fill tables, CWS zlib) would eat the early rungs
+  before the timeline/merge-drawing/Properties grammar exists.
+- INTERNAL IR REQUIREMENT (from the same review, adopted): the canonical
+  document model aligns with Flash authoring semantics from day one —
+  quadratic Bezier edges (native to both SWF CurvedEdgeRecord and SVG Q /
+  Canvas quadraticCurveTo), display-list depth slots, library symbols
+  with nested timelines, keyframe/tween spans. Consequence: core export
+  (IR -> SVG/Canvas) is trivially byte-diffable, and the future SWF6 rung
+  (IR -> DefineShape/DefineSprite/PlaceObject2/ShowFrame tag stream) is a
+  pure backend emitter pass, not an editor rewrite.
+- SHELL/STACK: decided by a 1-hour probe (WebKitGTK vs native toolkit)
+  run by an isolated implementation context; decision note lands in
+  docs/ before feature rungs.
 
 ## 7. Divergence rules (trade dress, documented per methodology §7)
 
