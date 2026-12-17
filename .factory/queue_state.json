@@ -5,13 +5,13 @@
   "repo_head_at_lane_creation": "cb8c550b5937",
   "rungs": {
     "rung001": {
-      "status": "OPEN",
+      "status": "IN_PROGRESS",
       "title": "internal IR document model",
       "ticket": ".factory/tickets/rung001.md",
       "receipt": ".factory/receipts/rung001.md",
-      "claimed_by": null,
+      "claimed_by": "flashx-builder",
       "opened": "2026-12-17T17:39:49.666137+00:00",
-      "claimed_at": null,
+      "claimed_at": "2026-12-17T17:47:26.860821+00:00",
       "landed_at": null,
       "commit": null
     }
