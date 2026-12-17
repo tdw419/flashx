@@ -80,6 +80,17 @@
       "claimed_at": "2026-12-17T20:35:28.008343+00:00",
       "landed_at": "2026-12-17T20:43:15.898140+00:00",
       "commit": "f60a39a2b97a"
+    },
+    "rung008": {
+      "status": "OPEN",
+      "title": "tween spans",
+      "ticket": ".factory/tickets/rung008.md",
+      "receipt": ".factory/receipts/rung008_RECEIPT.md",
+      "claimed_by": null,
+      "opened": "2026-12-17T20:45:37.184516+00:00",
+      "claimed_at": null,
+      "landed_at": null,
+      "commit": null
     }
   },
   "infra_notes": [],
