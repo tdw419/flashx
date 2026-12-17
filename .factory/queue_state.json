@@ -36,6 +36,17 @@
       "claimed_at": "2026-12-17T19:47:29.868336+00:00",
       "landed_at": "2026-12-17T19:52:28.539595+00:00",
       "commit": "e0b28f154ecc"
+    },
+    "rung004": {
+      "status": "OPEN",
+      "title": "editor shell skeleton (render-only)",
+      "ticket": ".factory/tickets/rung004.md",
+      "receipt": ".factory/receipts/rung004_RECEIPT.md",
+      "claimed_by": null,
+      "opened": "2026-12-17T19:54:49.330315+00:00",
+      "claimed_at": null,
+      "landed_at": null,
+      "commit": null
     }
   },
   "infra_notes": [],
