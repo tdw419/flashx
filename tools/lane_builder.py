@@ -208,13 +208,30 @@ def main() -> int:
                          "Fix the named failures without regressing the "
                          "checks that already passed.")
         prompt = "\n\n".join(parts)
-        (run_dir / f"attempt_prompt_{task.id}.txt").write_text(prompt)
+        attempt = task.id  # rung id; attempts distinguished by feedback
+        pf = run_dir / f"prompt_{attempt}_{len(state.get('hist', []))}.txt"
+        state.setdefault("hist", []).append(pf.name)
+        pf.write_text(prompt)
         if transport == "cli":
-            from harness_first.pipeline.llm import complete_cli
-            cmd_template = os.environ.get(
-                "HFS_BUILDER_CLI_CMD",
-                'hermes chat --query-file {prompt} --oneshot --yolo')
-            return complete_cli(cmd_template, prompt, repo)
+            # Cloud-orchestrator transport: the installed hermes CLI acts
+            # as the Tier-2 generator inside a THROWAWAY detached worktree
+            # (generator_workdir) — it can read the tree and run tests but
+            # the real repo stays byte-identical until the explicit apply
+            # gate. stdout is the proposal; same gates judge it.
+            from harness_first.pipeline.llm import generator_workdir
+            budget = int(os.environ.get("HFS_BUILDER_CLI_BUDGET", "600"))
+            argv = ["hermes", "chat", "--query-file", str(pf),
+                    "--oneshot", "--yolo", "--format", "text",
+                    "--run-budget", str(budget)]
+            with generator_workdir(str(repo)) as wt:
+                r = subprocess.run(argv, cwd=wt, capture_output=True,
+                                   text=True, timeout=budget + 120)
+            if r.returncode != 0 and not r.stdout.strip():
+                raise LLMError(f"hermes generator rc={r.returncode}: "
+                               f"{r.stderr[-400:]}")
+            (run_dir / f"attempt_out_{len(state['hist']) - 1}.txt").write_text(
+                r.stdout)
+            return r.stdout
         return complete(cfg, prompt, timeout_s=args.timeout_s)
 
     def verifier_fn(task, output):
@@ -243,7 +260,8 @@ def main() -> int:
                        failures=fails or [f"failed at {v.failed_gate}"])
 
     harness = Harness(executor, verifier_fn, log=log)
-    task = Task(id=rung, description=title, max_attempts=args.attempts)
+    max_att = int(os.environ.get("HFS_BUILDER_ATTEMPTS", str(args.attempts)))
+    task = Task(id=rung, description=title, max_attempts=max_att)
 
     try:
         outcome = harness.run(task)
