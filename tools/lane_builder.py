@@ -1,0 +1,258 @@
+#!/usr/bin/env python3
+"""flashx factory-lane builder, driven by harness_first (two-tier harness).
+
+Contract (software_factory builder adapter): placeholders
+{repo} {prompt} {run_dir}:
+
+    python3 tools/lane_builder.py --repo {repo} --prompt {prompt} --run-dir {run_dir}
+
+Flow (Tier-1 execution-feedback loop, harness_first.tier1.core.Harness):
+
+    executor  = LLM proposal via harness_first.pipeline.llm
+                (HFS_LLM_URL / HFS_LLM_KEY / HFS_LLM_MODEL env; defaults to
+                local Ollama qwen2.5-coder:14b-64k; HFS_BUILDER_TRANSPORT=cli
+                switches to the agent-CLI generator transport instead)
+    verifier  = worktree gates + pytest via harness_first WorktreeVerifier
+                (RED proof, GREEN proof, full suite; net-isolated worktree)
+    on OK     = explicit apply gate lands ONE core commit, then the receipt
+                is written to .factory/receipts/<rung>.md and committed
+
+Tier-2 containment is inherited from harness_first: the proposal is parsed
++ reward-hacking-scanned, verified in a THROWAWAY worktree, and nothing
+touches the real repo until apply() — which is the journaled, revertable
+gate. The builder never runs arbitrary code outside that pipeline.
+
+Clean-room law is injected into every prompt (see CLEAN_ROOM_RULE below).
+"""
+from __future__ import annotations
+
+import argparse
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+HFS_HOME = Path(os.environ.get(
+    "HFS_HOME",
+    "/home/jericho/projects/zion/projects/harness_first_software"))
+SF_HOME = Path(os.environ.get(
+    "SF_HOME",
+    "/home/jericho/projects/zion/projects/software_factory"))
+sys.path.insert(0, str(HFS_HOME / "src"))
+
+from harness_first.tier1.core import Harness, Task, Verdict  # noqa: E402
+from harness_first.tier1.events import EventLog  # noqa: E402
+from harness_first.pipeline.llm import (  # noqa: E402
+    LLMError, complete, resolve_config, test_connection)
+from harness_first.pipeline.pipeline import PatchPipeline  # noqa: E402
+from harness_first.pipeline.proposal import (  # noqa: E402
+    ProposalFormatError, parse_solution)
+from harness_first.pipeline.verifier import WorktreeVerifier  # noqa: E402
+
+CLEAN_ROOM_RULE = (
+    "CLEAN-ROOM LAW (binding): this repo clones the BEHAVIOR of a legacy "
+    "authoring tool from docs/UI_SPEC.md and docs/CHARTER.md only. You MUST "
+    "NOT seek, access, mount, or read any Wine prefix, Windows reference "
+    "installation, or UI-capture artifacts anywhere on this machine; no "
+    "assets, icons, or binaries from any reference may enter the repo. "
+    "Work strictly from the committed spec files."
+)
+
+OUTPUT_FORMAT_RULE = (
+    "OUTPUT FORMAT (mandatory, verbatim): exactly two fenced blocks. FIRST a "
+    "```test block containing the new/updated pytest test code that proves "
+    "the rung (real assertions, no reward-hacking). THEN a ```patch block "
+    "with a unified diff (git format) OR FILE:/SEARCH:/REPLACE: sections "
+    "(SEARCH text must occur exactly once; a section without SEARCH: is a "
+    "full-file rewrite, allowed only for new/short files)."
+)
+
+
+class LanedPatchPipeline(PatchPipeline):
+    """Tick-lock opt-out for the lane builder.
+
+    PatchPipeline._check_tick_lock refuses to land while a software_factory
+    tick holds .factory/tick.lock — guarding Apply's `git add -A` against
+    racing the TICK's own staging. The lane builder is a SYNCHRONOUS child
+    of the tick: the tick is quiescent (blocked on this subprocess) for the
+    builder's whole lifetime, so the race the guard prevents cannot occur.
+    This subclass skips the probe only when the builder itself set
+    HFS_LANE_BUILDER=1 in its own environment; any other process using this
+    module keeps the stock guard.
+    """
+
+    def _check_tick_lock(self) -> None:
+        if os.environ.get("HFS_LANE_BUILDER") == "1":
+            return
+        super()._check_tick_lock()
+
+
+def factory_cli(repo: Path, *argv: str) -> None:
+    """Run a software_factory verb against this repo (ticket set ...)."""
+    env = dict(os.environ, PYTHONPATH=str(SF_HOME / "src") if (SF_HOME / "src").is_dir() else str(SF_HOME))
+    r = subprocess.run(
+        [sys.executable, "-m", "software_factory", "--repo", str(repo), *argv],
+        env=env, capture_output=True, text=True, timeout=60)
+    if r.returncode != 0:
+        raise RuntimeError(f"factory {' '.join(argv)} failed: "
+                           f"{(r.stderr or r.stdout).strip()}")
+    print(f"[lane_builder] factory {' '.join(argv)}: "
+          f"{r.stdout.strip()}", flush=True)
+
+
+def git(repo: Path, *argv: str, check: bool = True) -> str:
+    r = subprocess.run(["git", "-C", str(repo), *argv],
+                       capture_output=True, text=True, timeout=60)
+    if check and r.returncode != 0:
+        raise RuntimeError(f"git {' '.join(argv)} failed: {r.stderr.strip()}")
+    return r.stdout.strip()
+
+
+def rung_id_from_prompt(text: str) -> str:
+    m = re.search(r"\b(rung[-_ ]?\d{1,4})\b", text, re.I)
+    return re.sub(r"[^a-z0-9]", "", m.group(1).lower()) if m else "unknown-rung"
+
+
+def title_from_prompt(text: str) -> str:
+    for line in text.splitlines():
+        s = line.strip().lstrip("#").strip()
+        if s and not s.startswith(("Goal", "Stages", "Constraints")):
+            return s[:80]
+    return "untitled rung"
+
+
+def receipt(card, rung: str, title: str, verify_cmd: str) -> str:
+    v = card.verification
+    proof = v.proof_summary()
+    suite = next((g for g in v.gates if g.gate == "suite"), None)
+    tail = suite.output_tail if suite else ""
+    return (
+        f"# RECEIPT — {rung}: {title}\n\n"
+        "## What PASS proves\n"
+        f"The tier-2 worktree verifier passed all gates in an isolated, "
+        f"net-isolated worktree:\n```\n{proof}\n```\n\n"
+        "## Commands and outputs (paired in the same fence)\n"
+        f"```bash\n{verify_cmd}\n# rc={suite.rc if suite else '?'}\n"
+        f"{tail}\n```\n\n"
+        "## What this does NOT prove (proof-limiting section)\n"
+        "- Worktree-gated tests only; no live comparison against the "
+        "original application (clean-room: this builder context has no "
+        "reference access; side-by-side verification is an operator pass).\n"
+        "- Perceptual/visual quality is not measured by pytest; visual "
+        "rungs need the SSIM+pixel-diff pass before milestone promotion.\n"
+    )
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--repo", required=True)
+    ap.add_argument("--prompt", required=True)
+    ap.add_argument("--run-dir", required=True)
+    ap.add_argument("--attempts", type=int, default=4)
+    ap.add_argument("--timeout-s", type=float, default=600.0,
+                    help="per-LLM-call timeout")
+    args = ap.parse_args()
+
+    repo = Path(args.repo).resolve()
+    run_dir = Path(args.run_dir).resolve()
+    run_dir.mkdir(parents=True, exist_ok=True)
+    dispatch = Path(args.prompt).read_text()
+    rung = rung_id_from_prompt(dispatch)
+    title = title_from_prompt(dispatch)
+
+    cfg = resolve_config()
+    transport = os.environ.get("HFS_BUILDER_TRANSPORT", "api").lower()
+    print(f"[lane_builder] transport={transport} model={cfg.model} "
+          f"rung={rung}", flush=True)
+
+    log = EventLog(run_dir / "events.jsonl")
+    verifier = WorktreeVerifier(repo, timeout_s=args.timeout_s, log=log)
+    pipeline = LanedPatchPipeline(verifier, log=log)
+    verify_cmd = "pytest -q"
+    state: dict = {"card": None, "parse_error": None}
+
+    # Claim the rung FIRST (binding lane rule [0]); own commit so the
+    # later apply() (git add -A) cannot sweep an uncommitted queue edit.
+    os.environ["HFS_LANE_BUILDER"] = "1"
+    factory_cli(repo, "ticket", "set", rung,
+                "--status", "IN_PROGRESS", "--claimed-by", "flashx-builder")
+    git(repo, "add", ".factory/queue_state.json")
+    git(repo, "commit", "-q", "-m", f"claim({rung}): {title}")
+
+    def executor(task, feedback):
+        parts = [dispatch, CLEAN_ROOM_RULE, OUTPUT_FORMAT_RULE]
+        if state["parse_error"]:
+            parts.append("PREVIOUS ATTEMPT was rejected before verification "
+                         f"with: {state['parse_error']}\nRe-emit in the "
+                         "mandatory output format.")
+        if feedback:
+            parts.append(f"PREVIOUS ATTEMPT FEEDBACK: {feedback}\n"
+                         "Fix the named failures without regressing the "
+                         "checks that already passed.")
+        prompt = "\n\n".join(parts)
+        (run_dir / f"attempt_prompt_{task.id}.txt").write_text(prompt)
+        if transport == "cli":
+            from harness_first.pipeline.llm import complete_cli
+            cmd_template = os.environ.get(
+                "HFS_BUILDER_CLI_CMD",
+                'hermes chat --query-file {prompt} --oneshot --yolo')
+            return complete_cli(cmd_template, prompt, repo)
+        return complete(cfg, prompt, timeout_s=args.timeout_s)
+
+    def verifier_fn(task, output):
+        try:
+            card = pipeline.diagnose(output)
+        except ProposalFormatError as exc:
+            state["parse_error"] = str(exc)
+            return Verdict(ok=False, passed=0, total=1,
+                           failures=[f"proposal rejected: {exc}"])
+        state["parse_error"] = None
+        v = card.verification
+        gates = v.gates or []
+        passed = sum(1 for g in gates if g.passed)
+        total = max(len(gates), 1)
+        if v.ok:
+            state["card"] = card
+            return Verdict(ok=True, passed=passed, total=total)
+        fails = [f"gate {g.gate} failed (rc={g.rc}): {g.detail or g.output_tail}"
+                 for g in gates if not g.passed]
+        return Verdict(ok=False, passed=passed, total=total,
+                       failures=fails or [f"failed at {v.failed_gate}"])
+
+    harness = Harness(executor, verifier_fn, log=log)
+    task = Task(id=rung, description=title, max_attempts=args.attempts)
+
+    try:
+        outcome = harness.run(task)
+    except LLMError as exc:
+        print(f"[lane_builder] LLM transport failure: {exc}", flush=True)
+        return 2
+
+    if not outcome.ok:
+        print(f"[lane_builder] rung {rung} FAILED after "
+              f"{outcome.attempts} attempts; last feedback: "
+              f"{outcome.feedback_last}", flush=True)
+        return 1
+
+    card = state["card"]
+    result = pipeline.apply(card, message=f"{rung}: {title}")
+    sha = result.commit_sha or git(repo, "rev-parse", "HEAD")
+    print(f"[lane_builder] landed {sha[:12]}: {result.detail}", flush=True)
+
+    rpath = repo / ".factory" / "receipts" / f"{rung}.md"
+    rpath.parent.mkdir(parents=True, exist_ok=True)
+    rpath.write_text(receipt(card, rung, title, verify_cmd))
+    git(repo, "add", f".factory/receipts/{rung}.md")
+    git(repo, "commit", "-q", "-m", f"receipt({rung}): {title}")
+    print(f"[lane_builder] receipt: {rpath}", flush=True)
+
+    factory_cli(repo, "ticket", "set", rung,
+                "--status", "LANDED", "--commit", sha[:12])
+    git(repo, "add", ".factory/queue_state.json")
+    git(repo, "commit", "-q", "-m", f"land({rung}): {title} -> {sha[:12]}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,39 @@
+{
+  "lane": "flashx",
+  "operator": "operator",
+  "auto_adjudicate": {
+    "enabled": true
+  },
+  "builder": {
+    "adapter": "shell",
+    "cmd": "python3 tools/lane_builder.py --repo {repo} --prompt {prompt} --run-dir {run_dir}",
+    "timeout_s": 1800
+  },
+  "verify": {
+    "cmd": "pytest -q",
+    "timeout_s": 170,
+    "required": false
+  },
+  "digest": {
+    "churn_allowlist": [
+      ".factory/decision_log.jsonl",
+      ".factory/state.json",
+      ".factory/runs/",
+      ".factory/asks/",
+      ".factory/pending_gate.json",
+      ".factory/tick.lock"
+    ],
+    "ladder": {
+      "path": "docs/CHARTER.md",
+      "line_prefix": "- Rung"
+    },
+    "watch_paths": [
+      "."
+    ]
+  },
+  "observer": {
+    "stale_secs": 5400,
+    "watch_rules": []
+  },
+  "kernel_paths": []
+}
