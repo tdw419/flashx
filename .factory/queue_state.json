@@ -38,15 +38,15 @@
       "commit": "e0b28f154ecc"
     },
     "rung004": {
-      "status": "IN_PROGRESS",
+      "status": "LANDED",
       "title": "editor shell skeleton (render-only)",
       "ticket": ".factory/tickets/rung004.md",
       "receipt": ".factory/receipts/rung004_RECEIPT.md",
       "claimed_by": "flashx-builder",
       "opened": "2026-12-17T19:54:49.330315+00:00",
       "claimed_at": "2026-12-17T19:55:48.487417+00:00",
-      "landed_at": null,
-      "commit": null
+      "landed_at": "2026-12-17T20:02:00.733667+00:00",
+      "commit": "71c69e3daf59"
     }
   },
   "infra_notes": [],
