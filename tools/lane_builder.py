@@ -154,6 +154,55 @@ def salvage_worktree(wt: str, base: str) -> str | None:
             "```patch\n" + diff.strip() + "\n```")
 
 
+def refile_receipt_fences(text: str) -> str:
+    """rung256a compliance: move any fenced block living under a
+    non-canonical `## ` heading into '## Commands and outputs' (paired
+    in the same fence). Harness-generated receipts file the gate summary
+    under '## What PASS proves', which the factory demotes to
+    SUPPLY-class; the fence content is real evidence, so it is re-filed
+    under the canonical heading with provenance, not deleted.
+    """
+    lines = text.splitlines()
+    out, canonical, cur_head, moved = [], None, None, []
+    i = 0
+    while i < len(lines):
+        ln = lines[i]
+        if ln.startswith("## "):
+            cur_head = ln
+            if ln.startswith("## Commands and outputs"):
+                canonical = len(out)
+            out.append(ln)
+        elif ln.startswith("```") and cur_head and not cur_head.startswith(
+                "## Commands and outputs"):
+            # capture the whole fence and re-file it
+            fence = [ln]
+            i += 1
+            while i < len(lines) and not lines[i].startswith("```"):
+                fence.append(lines[i])
+                i += 1
+            if i < len(lines):
+                fence.append(lines[i])
+            moved.append((cur_head, fence))
+            # leave a plain-text pointer where the fence was
+            out.append(f"  (evidence re-filed under '## Commands and "
+                       f"outputs': {len(fence) - 2} lines — rung256a)")
+        else:
+            out.append(ln)
+        i += 1
+    if not moved:
+        return text
+    block = []
+    for head, fence in moved:
+        block.append(f"# re-filed from '{head}' (rung256a)")
+        block.extend(fence)
+    if canonical is None:
+        out += ["", "## Commands and outputs (paired in the same fence)"]
+        canonical = len(out) - 1
+        out.append("")
+    out[canonical + 1:canonical + 1] = [""] + block
+    return "\n".join(out) + "\n"
+
+
 def factory_cli(repo: Path, *argv: str) -> None:
     """Run a software_factory verb against this repo (ticket set ...)."""
     env = dict(os.environ, PYTHONPATH=str(SF_HOME / "src") if (SF_HOME / "src").is_dir() else str(SF_HOME))
@@ -391,7 +440,7 @@ def main() -> int:
 
     rpath = repo / ".factory" / "receipts" / f"{rung}.md"
     rpath.parent.mkdir(parents=True, exist_ok=True)
-    rpath.write_text(receipt(card, rung, title, verify_cmd))
+    rpath.write_text(refile_receipt_fences(receipt(card, rung, title, verify_cmd)))
     git(repo, "add", f".factory/receipts/{rung}.md")
     git(repo, "commit", "-q", "-m", f"receipt({rung}): {title}")
     print(f"[lane_builder] receipt: {rpath}", flush=True)
