@@ -93,13 +93,13 @@
       "commit": "846ce6e7a6a3"
     },
     "rung009": {
-      "status": "OPEN",
+      "status": "IN_PROGRESS",
       "title": "panel wiring",
       "ticket": ".factory/tickets/rung009.md",
       "receipt": ".factory/receipts/rung009_RECEIPT.md",
-      "claimed_by": null,
+      "claimed_by": "flashx-builder",
       "opened": "2026-12-17T21:03:46.984304+00:00",
-      "claimed_at": null,
+      "claimed_at": "2026-12-17T21:04:45.934565+00:00",
       "landed_at": null,
       "commit": null
     }
