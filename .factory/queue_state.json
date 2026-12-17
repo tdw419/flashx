@@ -49,15 +49,15 @@
       "commit": "71c69e3daf59"
     },
     "rung005": {
-      "status": "IN_PROGRESS",
+      "status": "LANDED",
       "title": "stage selection grammar",
       "ticket": ".factory/tickets/rung005.md",
       "receipt": ".factory/receipts/rung005_RECEIPT.md",
       "claimed_by": "flashx-builder",
       "opened": "2026-12-17T20:04:23.681069+00:00",
       "claimed_at": "2026-12-17T20:04:23.860069+00:00",
-      "landed_at": null,
-      "commit": null
+      "landed_at": "2026-12-17T20:19:21.582014+00:00",
+      "commit": "0d6141804f84"
     }
   },
   "infra_notes": [],
