@@ -28,6 +28,7 @@ trailing newline.
 from __future__ import annotations
 
 import html
+import json
 
 from flashx_ir import Document
 from flashx_ir.export_bundle import export_bundle
@@ -68,6 +69,217 @@ def _option_value(kind: str, default: object) -> str:
     return str(default)
 
 
+# ----------------------------------------------------------------------
+# rung008: tween span data + page script
+# ----------------------------------------------------------------------
+def _tween_payload(doc: Document) -> str:
+    """Per-frame-derivable tween data as deterministic JSON (sorted keys,
+    compact, ASCII-safe via json.dumps): per layer the keyframes
+    (placements as matrix components + alpha, shapes as outline point
+    quadruples) and the tween spans (kind, easing, endpoints). Everything
+    fxSnapshot/fxRenderFrame need to redraw any frame without the Python
+    model."""
+    layers = []
+    for layer in doc.scene.layers:
+        tl = layer.timeline
+        kfs = []
+        for k in sorted(tl.keyframes, key=lambda k: k.index):
+            placements = [
+                {
+                    "symbol_name": p.symbol_name,
+                    "depth": p.depth,
+                    "alpha": p.alpha,
+                    "ma": p.transform.a,
+                    "mb": p.transform.b,
+                    "mc": p.transform.c,
+                    "md": p.transform.d,
+                    "mtx": p.transform.tx,
+                    "mty": p.transform.ty,
+                }
+                for p in sorted(k.placements, key=lambda p: p.depth)
+            ]
+            shapes = [
+                {
+                    "fill": [s.fill.r, s.fill.g, s.fill.b, s.fill.a],
+                    "outline": [
+                        [e.control[0], e.control[1], e.end[0], e.end[1]]
+                        for e in s.outline
+                    ],
+                }
+                for s in k.shapes
+            ]
+            kfs.append(
+                {
+                    "index": k.index,
+                    "blank": k.blank,
+                    "placements": placements,
+                    "shapes": shapes,
+                }
+            )
+        spans = [
+            {
+                "kind": s.kind,
+                "easing": s.easing,
+                "start_index": s.start_index,
+                "end_index": s.end_index,
+            }
+            for s in tl.spans
+        ]
+        layers.append(
+            {
+                "name": layer.name,
+                "visible": layer.visible,
+                "keyframes": kfs,
+                "spans": spans,
+            }
+        )
+    return json.dumps(
+        {"layers": layers}, sort_keys=True, separators=(",", ":"), allow_nan=False
+    )
+
+
+# The emitted page script (plain JS, no frameworks): fxSnapshot mirrors
+# flashx_shell.tween semantics exactly — fxEase (linear t; ease_in t*t;
+# ease_out t*(2-t)), fxLerp (a + (b - a) * t), fxSnapshot (span frames
+# interpolate, other frames hold the nearest earlier keyframe; shape
+# spans pair outline points pairwise and refuse on edge-count mismatch),
+# fxRenderFrame(n) redraws #tween-canvas for frame n. Both sides are
+# deterministic; the golden equivalence test runs the same midpoint
+# through node and through tween.py.
+_TWEEN_RUNNER_JS = (
+    "\n"
+    "function fxEase(t, kind) {\n"
+    "  if (t < 0) { t = 0; }\n"
+    "  if (t > 1) { t = 1; }\n"
+    "  if (kind === \"ease_in\") { return t * t; }\n"
+    "  if (kind === \"ease_out\") { return t * (2 - t); }\n"
+    "  return t;\n"
+    "}\n"
+    "function fxLerp(a, b, t) {\n"
+    "  return a + (b - a) * t;\n"
+    "}\n"
+    "function fxFmt(v) {\n"
+    "  var s = v.toFixed(2);\n"
+    "  while (s.length > 0 && s.charAt(s.length - 1) === \"0\") { s = s.slice(0, -1); }\n"
+    "  if (s.charAt(s.length - 1) === \".\") { s = s.slice(0, -1); }\n"
+    "  if (s === \"\" || s === \"-\" || s === \"-0\") { s = \"0\"; }\n"
+    "  return s;\n"
+    "}\n"
+    "function fxPt(p) {\n"
+    "  return [fxFmt(p[0]), fxFmt(p[1]), fxFmt(p[2]), fxFmt(p[3])];\n"
+    "}\n"
+    "function fxInstance(layerName, p) {\n"
+    "  return { layer: layerName, type: \"instance\", depth: p.depth, symbol: p.symbol_name,\n"
+    "    ma: fxFmt(p.ma), mb: fxFmt(p.mb), mc: fxFmt(p.mc), md: fxFmt(p.md),\n"
+    "    mtx: fxFmt(p.mtx), mty: fxFmt(p.mty), alpha: fxFmt(p.alpha) };\n"
+    "}\n"
+    "function fxShape(layerName, pts) {\n"
+    "  return { layer: layerName, type: \"shape\", outline: pts.map(fxPt) };\n"
+    "}\n"
+    "function fxSnapshot(data, n) {\n"
+    "  var idx0 = n - 1;\n"
+    "  var out = [];\n"
+    "  for (var li = 0; li < data.layers.length; li++) {\n"
+    "    var layer = data.layers[li];\n"
+    "    if (!layer.visible) { continue; }\n"
+    "    var span = null;\n"
+    "    for (var si = 0; si < layer.spans.length; si++) {\n"
+    "      var s = layer.spans[si];\n"
+    "      if (s.start_index <= idx0 && idx0 < s.end_index) { span = s; }\n"
+    "    }\n"
+    "    if (span !== null) {\n"
+    "      var skf = null;\n"
+    "      var ekf = null;\n"
+    "      for (var ki = 0; ki < layer.keyframes.length; ki++) {\n"
+    "        var k = layer.keyframes[ki];\n"
+    "        if (k.index === span.start_index) { skf = k; }\n"
+    "        if (k.index === span.end_index) { ekf = k; }\n"
+    "      }\n"
+    "      var t = fxEase((idx0 - span.start_index) / (span.end_index - span.start_index), span.easing);\n"
+    "      if (span.kind === \"motion\") {\n"
+    "        for (var pi = 0; pi < skf.placements.length; pi++) {\n"
+    "          var p0 = skf.placements[pi];\n"
+    "          for (var qi = 0; qi < ekf.placements.length; qi++) {\n"
+    "            var p1 = ekf.placements[qi];\n"
+    "            if (p1.depth === p0.depth) {\n"
+    "              out.push({ layer: layer.name, type: \"instance\", depth: p0.depth,\n"
+    "                symbol: p0.symbol_name, ma: fxFmt(fxLerp(p0.ma, p1.ma, t)),\n"
+    "                mb: fxFmt(fxLerp(p0.mb, p1.mb, t)), mc: fxFmt(fxLerp(p0.mc, p1.mc, t)),\n"
+    "                md: fxFmt(fxLerp(p0.md, p1.md, t)), mtx: fxFmt(fxLerp(p0.mtx, p1.mtx, t)),\n"
+    "                mty: fxFmt(fxLerp(p0.mty, p1.mty, t)), alpha: fxFmt(fxLerp(p0.alpha, p1.alpha, t)) });\n"
+    "            }\n"
+    "          }\n"
+    "        }\n"
+    "      } else {\n"
+    "        var count = Math.min(skf.shapes.length, ekf.shapes.length);\n"
+    "        for (var si2 = 0; si2 < count; si2++) {\n"
+    "          var s0 = skf.shapes[si2];\n"
+    "          var s1 = ekf.shapes[si2];\n"
+    "          if (s0.outline.length === s1.outline.length) {\n"
+    "            var pts = [];\n"
+    "            for (var ei = 0; ei < s0.outline.length; ei++) {\n"
+    "              var e0 = s0.outline[ei];\n"
+    "              var e1 = s1.outline[ei];\n"
+    "              pts.push([fxFmt(fxLerp(e0[0], e1[0], t)), fxFmt(fxLerp(e0[1], e1[1], t)),\n"
+    "                fxFmt(fxLerp(e0[2], e1[2], t)), fxFmt(fxLerp(e0[3], e1[3], t))]);\n"
+    "            }\n"
+    "            out.push({ layer: layer.name, type: \"shape\", outline: pts });\n"
+    "          } else {\n"
+    "            out.push(fxShape(layer.name, s0.outline));\n"
+    "          }\n"
+    "        }\n"
+    "      }\n"
+    "      continue;\n"
+    "    }\n"
+    "    var held = null;\n"
+    "    for (var ki2 = 0; ki2 < layer.keyframes.length; ki2++) {\n"
+    "      if (layer.keyframes[ki2].index <= idx0) { held = layer.keyframes[ki2]; }\n"
+    "    }\n"
+    "    if (held !== null) {\n"
+    "      for (var pi2 = 0; pi2 < held.placements.length; pi2++) {\n"
+    "        out.push(fxInstance(layer.name, held.placements[pi2]));\n"
+    "      }\n"
+    "      for (var shi = 0; shi < held.shapes.length; shi++) {\n"
+    "        out.push(fxShape(layer.name, held.shapes[shi].outline));\n"
+    "      }\n"
+    "    }\n"
+    "  }\n"
+    "  return out;\n"
+    "}\n"
+    "function fxRenderFrame(n) {\n"
+    "  var data = JSON.parse(document.getElementById(\"tween-data\").textContent);\n"
+    "  var items = fxSnapshot(data, n);\n"
+    "  var canvas = document.getElementById(\"tween-canvas\");\n"
+    "  var ctx = canvas.getContext(\"2d\");\n"
+    "  ctx.setTransform(1, 0, 0, 1, 0, 0);\n"
+    "  ctx.clearRect(0, 0, canvas.width, canvas.height);\n"
+    "  for (var i = 0; i < items.length; i++) {\n"
+    "    var it = items[i];\n"
+    "    if (it.type === \"instance\") {\n"
+    "      ctx.setTransform(parseFloat(it.ma), parseFloat(it.mb), parseFloat(it.mc),\n"
+    "        parseFloat(it.md), parseFloat(it.mtx), parseFloat(it.mty));\n"
+    "      ctx.fillStyle = \"rgba(0, 0, 0, \" + fxFmt(parseFloat(it.alpha) / 255) + \")\";\n"
+    "      ctx.fillRect(0, 0, 20, 20);\n"
+    "    } else if (it.outline.length > 0) {\n"
+    "      ctx.setTransform(1, 0, 0, 1, 0, 0);\n"
+    "      ctx.beginPath();\n"
+    "      ctx.moveTo(parseFloat(it.outline[0][0]), parseFloat(it.outline[0][1]));\n"
+    "      for (var j = 0; j < it.outline.length; j++) {\n"
+    "        ctx.quadraticCurveTo(parseFloat(it.outline[j][0]), parseFloat(it.outline[j][1]),\n"
+    "          parseFloat(it.outline[j][2]), parseFloat(it.outline[j][3]));\n"
+    "      }\n"
+    "      ctx.closePath();\n"
+    "      ctx.fill();\n"
+    "    }\n"
+    "  }\n"
+    "  ctx.setTransform(1, 0, 0, 1, 0, 0);\n"
+    "}\n"
+    "function renderFrame(n) {\n"
+    "  fxRenderFrame(n);\n"
+    "}\n"
+)
+
+
 def _timeline_html(doc: Document) -> str:
     """Emit the timeline region: one row per layer (top of the stack
     first), each with name, eye and lock gate cells and the first
@@ -91,14 +303,27 @@ def _timeline_html(doc: Document) -> str:
         )
         tl = layer.timeline
         kf_by_index = {k.index: k for k in tl.keyframes}
+        # rung008: tween span cells — the arrowed band between keyframes.
+        # Keyframe cells keep precedence at the span endpoints.
+        span_by_index = {}
+        for span in tl.spans:
+            for i in range(span.start_index, span.end_index):
+                span_by_index[i] = span
         for n in range(1, FRAME_WINDOW + 1):
             if n > tl.frame_count:
                 cls = "cell out"
             elif (n - 1) in kf_by_index:
                 cls = "cell kf blank" if kf_by_index[n - 1].blank else "cell kf"
+            elif (n - 1) in span_by_index:
+                cls = "cell span " + span_by_index[n - 1].kind
             else:
                 cls = "cell"
-            lines.append('<span class="' + cls + '" data-frame="' + str(n) + '"></span>')
+            if cls.startswith("cell span"):
+                lines.append(
+                    '<span class="' + cls + '" data-frame="' + str(n) + '">→</span>'
+                )
+            else:
+                lines.append('<span class="' + cls + '" data-frame="' + str(n) + '"></span>')
         lines.append("</div>")
     lines.append('<div id="playhead" data-frame="1"></div>')
     lines.append("</div>")
@@ -159,6 +384,9 @@ def surface_html(doc: Document, selection=None, active_tool: str = "selection") 
         ".cell.blank { background: #ffffff; border: 1px solid #333333; }"
     )
     lines.append(".cell.out { background: #c8c8c8; }")
+    # rung008: tween span cells — the arrowed band between keyframes.
+    lines.append(".cell.span.motion { background: #99ccff; }")
+    lines.append(".cell.span.shape { background: #ccffcc; }")
     lines.append("#playhead { color: #cc0000; font-weight: bold; }")
     lines.append("</style>")
     lines.append("</head>")
@@ -199,6 +427,20 @@ def surface_html(doc: Document, selection=None, active_tool: str = "selection") 
         + payload
         + "</script>"
     )
+    # rung008: tween UI — a dedicated canvas the emitted page script
+    # redraws per frame (renderFrame entrypoint), the span endpoint data
+    # as embedded JSON, and the runner script mirroring tween.py.
+    lines.append(
+        '<canvas id="tween-canvas" width="'
+        + str(doc.stage_width)
+        + '" height="'
+        + str(doc.stage_height)
+        + '"></canvas>'
+    )
+    lines.append(
+        '<script id="tween-data" type="application/json">' + _tween_payload(doc) + "</script>"
+    )
+    lines.append('<script id="tween-runner">' + _TWEEN_RUNNER_JS + "</script>")
     lines.append("</div>")
     # rung006: panels region leads with the Options section, which swaps
     # content per tool (UI_SPEC tool-selection grammar, item 2).

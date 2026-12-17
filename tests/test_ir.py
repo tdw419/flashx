@@ -311,3 +311,48 @@ else:
         assert "Infinity" not in s
         assert "timestamp" not in s.lower()
         assert "created" not in s.lower()
+
+    # ------------------------------------------------------------------
+    # rung008 — IR extensions round-trip: PlacedInstance.alpha,
+    # TweenSpan.easing (extended in place from the rung001 round-trips)
+    # ------------------------------------------------------------------
+    def test_placed_instance_alpha_round_trip():
+        p = PlacedInstance(
+            "sym", TransformMatrix.identity(), depth=3, alpha=128.5
+        )
+        s1 = p.to_json()
+        restored = PlacedInstance.from_json(s1)
+        s2 = restored.to_json()
+        assert s1 == s2, "round-trip not byte-equal"
+        assert restored.alpha == 128.5
+
+    def test_placed_instance_alpha_legacy_default():
+        # pre-rung008 JSON bytes carry no alpha key: default 255 (opaque)
+        legacy = (
+            '{"depth":1,"symbol_name":"s",'
+            '"transform":{"a":1.0,"b":0.0,"c":0.0,"d":1.0,"tx":0.0,"ty":0.0}}'
+        )
+        assert PlacedInstance.from_json(legacy).alpha == 255.0
+
+    def test_placed_instance_alpha_bounds():
+        with pytest.raises(ValueError):
+            PlacedInstance("s", TransformMatrix.identity(), depth=1, alpha=300.0)
+        with pytest.raises(ValueError):
+            PlacedInstance("s", TransformMatrix.identity(), depth=1, alpha=-1.0)
+        with pytest.raises(TypeError):
+            PlacedInstance("s", TransformMatrix.identity(), depth=1, alpha="50")
+
+    def test_tween_span_easing_round_trip():
+        span = TweenSpan("motion", 0, 5, easing="ease_in")
+        s1 = span.to_json()
+        restored = TweenSpan.from_json(s1)
+        s2 = restored.to_json()
+        assert s1 == s2, "round-trip not byte-equal"
+        assert restored.easing == "ease_in"
+
+    def test_tween_span_easing_legacy_default():
+        # pre-rung008 span JSON bytes carry no easing key: default linear
+        legacy = '{"end_index":5,"kind":"shape","start_index":0}'
+        assert TweenSpan.from_json(legacy).easing == "linear"
+        with pytest.raises(ValueError):
+            TweenSpan("motion", 0, 5, easing="bounce")

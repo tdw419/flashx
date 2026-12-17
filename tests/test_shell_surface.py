@@ -119,6 +119,9 @@ else:
         ".cell.kf { background: #333333; }\n"
         ".cell.blank { background: #ffffff; border: 1px solid #333333; }\n"
         ".cell.out { background: #c8c8c8; }\n"
+        # rung008: tween span cell styles (arrowed band classes).
+        ".cell.span.motion { background: #99ccff; }\n"
+        ".cell.span.shape { background: #ccffcc; }\n"
         "#playhead { color: #cc0000; font-weight: bold; }\n"
         "</style>\n"
         "</head>\n"
@@ -194,11 +197,156 @@ else:
     # region leads with the Options section — empty for the default
     # selection tool, which has no options. The rung003 bundle bytes are
     # still unchanged.
+    # rung008 DELIBERATE MASTER UPDATE (one place, reviewed): the stage
+    # region grew the tween UI — a #tween-canvas the emitted page script
+    # redraws per frame (fxRenderFrame(n) entrypoint), the per-frame-
+    # derivable span data as embedded JSON (#tween-data), and the runner
+    # script (#tween-runner) mirroring flashx_shell.tween semantics.
+    # _TWEEN_RUNNER_JS is the pinned literal of that script; the JSON
+    # payload differs per document, so it sits in the per-doc tails.
+    # Bundle bytes unchanged.
+    _TWEEN_RUNNER_JS = (
+        "\n"
+        "function fxEase(t, kind) {\n"
+        "  if (t < 0) { t = 0; }\n"
+        "  if (t > 1) { t = 1; }\n"
+        "  if (kind === \"ease_in\") { return t * t; }\n"
+        "  if (kind === \"ease_out\") { return t * (2 - t); }\n"
+        "  return t;\n"
+        "}\n"
+        "function fxLerp(a, b, t) {\n"
+        "  return a + (b - a) * t;\n"
+        "}\n"
+        "function fxFmt(v) {\n"
+        "  var s = v.toFixed(2);\n"
+        "  while (s.length > 0 && s.charAt(s.length - 1) === \"0\") { s = s.slice(0, -1); }\n"
+        "  if (s.charAt(s.length - 1) === \".\") { s = s.slice(0, -1); }\n"
+        "  if (s === \"\" || s === \"-\" || s === \"-0\") { s = \"0\"; }\n"
+        "  return s;\n"
+        "}\n"
+        "function fxPt(p) {\n"
+        "  return [fxFmt(p[0]), fxFmt(p[1]), fxFmt(p[2]), fxFmt(p[3])];\n"
+        "}\n"
+        "function fxInstance(layerName, p) {\n"
+        "  return { layer: layerName, type: \"instance\", depth: p.depth, symbol: p.symbol_name,\n"
+        "    ma: fxFmt(p.ma), mb: fxFmt(p.mb), mc: fxFmt(p.mc), md: fxFmt(p.md),\n"
+        "    mtx: fxFmt(p.mtx), mty: fxFmt(p.mty), alpha: fxFmt(p.alpha) };\n"
+        "}\n"
+        "function fxShape(layerName, pts) {\n"
+        "  return { layer: layerName, type: \"shape\", outline: pts.map(fxPt) };\n"
+        "}\n"
+        "function fxSnapshot(data, n) {\n"
+        "  var idx0 = n - 1;\n"
+        "  var out = [];\n"
+        "  for (var li = 0; li < data.layers.length; li++) {\n"
+        "    var layer = data.layers[li];\n"
+        "    if (!layer.visible) { continue; }\n"
+        "    var span = null;\n"
+        "    for (var si = 0; si < layer.spans.length; si++) {\n"
+        "      var s = layer.spans[si];\n"
+        "      if (s.start_index <= idx0 && idx0 < s.end_index) { span = s; }\n"
+        "    }\n"
+        "    if (span !== null) {\n"
+        "      var skf = null;\n"
+        "      var ekf = null;\n"
+        "      for (var ki = 0; ki < layer.keyframes.length; ki++) {\n"
+        "        var k = layer.keyframes[ki];\n"
+        "        if (k.index === span.start_index) { skf = k; }\n"
+        "        if (k.index === span.end_index) { ekf = k; }\n"
+        "      }\n"
+        "      var t = fxEase((idx0 - span.start_index) / (span.end_index - span.start_index), span.easing);\n"
+        "      if (span.kind === \"motion\") {\n"
+        "        for (var pi = 0; pi < skf.placements.length; pi++) {\n"
+        "          var p0 = skf.placements[pi];\n"
+        "          for (var qi = 0; qi < ekf.placements.length; qi++) {\n"
+        "            var p1 = ekf.placements[qi];\n"
+        "            if (p1.depth === p0.depth) {\n"
+        "              out.push({ layer: layer.name, type: \"instance\", depth: p0.depth,\n"
+        "                symbol: p0.symbol_name, ma: fxFmt(fxLerp(p0.ma, p1.ma, t)),\n"
+        "                mb: fxFmt(fxLerp(p0.mb, p1.mb, t)), mc: fxFmt(fxLerp(p0.mc, p1.mc, t)),\n"
+        "                md: fxFmt(fxLerp(p0.md, p1.md, t)), mtx: fxFmt(fxLerp(p0.mtx, p1.mtx, t)),\n"
+        "                mty: fxFmt(fxLerp(p0.mty, p1.mty, t)), alpha: fxFmt(fxLerp(p0.alpha, p1.alpha, t)) });\n"
+        "            }\n"
+        "          }\n"
+        "        }\n"
+        "      } else {\n"
+        "        var count = Math.min(skf.shapes.length, ekf.shapes.length);\n"
+        "        for (var si2 = 0; si2 < count; si2++) {\n"
+        "          var s0 = skf.shapes[si2];\n"
+        "          var s1 = ekf.shapes[si2];\n"
+        "          if (s0.outline.length === s1.outline.length) {\n"
+        "            var pts = [];\n"
+        "            for (var ei = 0; ei < s0.outline.length; ei++) {\n"
+        "              var e0 = s0.outline[ei];\n"
+        "              var e1 = s1.outline[ei];\n"
+        "              pts.push([fxFmt(fxLerp(e0[0], e1[0], t)), fxFmt(fxLerp(e0[1], e1[1], t)),\n"
+        "                fxFmt(fxLerp(e0[2], e1[2], t)), fxFmt(fxLerp(e0[3], e1[3], t))]);\n"
+        "            }\n"
+        "            out.push({ layer: layer.name, type: \"shape\", outline: pts });\n"
+        "          } else {\n"
+        "            out.push(fxShape(layer.name, s0.outline));\n"
+        "          }\n"
+        "        }\n"
+        "      }\n"
+        "      continue;\n"
+        "    }\n"
+        "    var held = null;\n"
+        "    for (var ki2 = 0; ki2 < layer.keyframes.length; ki2++) {\n"
+        "      if (layer.keyframes[ki2].index <= idx0) { held = layer.keyframes[ki2]; }\n"
+        "    }\n"
+        "    if (held !== null) {\n"
+        "      for (var pi2 = 0; pi2 < held.placements.length; pi2++) {\n"
+        "        out.push(fxInstance(layer.name, held.placements[pi2]));\n"
+        "      }\n"
+        "      for (var shi = 0; shi < held.shapes.length; shi++) {\n"
+        "        out.push(fxShape(layer.name, held.shapes[shi].outline));\n"
+        "      }\n"
+        "    }\n"
+        "  }\n"
+        "  return out;\n"
+        "}\n"
+        "function fxRenderFrame(n) {\n"
+        "  var data = JSON.parse(document.getElementById(\"tween-data\").textContent);\n"
+        "  var items = fxSnapshot(data, n);\n"
+        "  var canvas = document.getElementById(\"tween-canvas\");\n"
+        "  var ctx = canvas.getContext(\"2d\");\n"
+        "  ctx.setTransform(1, 0, 0, 1, 0, 0);\n"
+        "  ctx.clearRect(0, 0, canvas.width, canvas.height);\n"
+        "  for (var i = 0; i < items.length; i++) {\n"
+        "    var it = items[i];\n"
+        "    if (it.type === \"instance\") {\n"
+        "      ctx.setTransform(parseFloat(it.ma), parseFloat(it.mb), parseFloat(it.mc),\n"
+        "        parseFloat(it.md), parseFloat(it.mtx), parseFloat(it.mty));\n"
+        "      ctx.fillStyle = \"rgba(0, 0, 0, \" + fxFmt(parseFloat(it.alpha) / 255) + \")\";\n"
+        "      ctx.fillRect(0, 0, 20, 20);\n"
+        "    } else if (it.outline.length > 0) {\n"
+        "      ctx.setTransform(1, 0, 0, 1, 0, 0);\n"
+        "      ctx.beginPath();\n"
+        "      ctx.moveTo(parseFloat(it.outline[0][0]), parseFloat(it.outline[0][1]));\n"
+        "      for (var j = 0; j < it.outline.length; j++) {\n"
+        "        ctx.quadraticCurveTo(parseFloat(it.outline[j][0]), parseFloat(it.outline[j][1]),\n"
+        "          parseFloat(it.outline[j][2]), parseFloat(it.outline[j][3]));\n"
+        "      }\n"
+        "      ctx.closePath();\n"
+        "      ctx.fill();\n"
+        "    }\n"
+        "  }\n"
+        "  ctx.setTransform(1, 0, 0, 1, 0, 0);\n"
+        "}\n"
+        "function renderFrame(n) {\n"
+        "  fxRenderFrame(n);\n"
+        "}\n"
+    )
+
     _TAIL_EMPTY = (
         '"></iframe>\n'
         '<canvas id="selection-overlay" width="550" height="400"></canvas>\n'
         '<script id="selection-data" type="application/json">'
         '{"handles":[],"instances":[],"selection":null}</script>\n'
+        '<canvas id="tween-canvas" width="550" height="400"></canvas>\n'
+        '<script id="tween-data" type="application/json">'
+        '{"layers":[]}</script>\n'
+        '<script id="tween-runner">' + _TWEEN_RUNNER_JS + "</script>\n"
         "</div>\n"
         '<div id="panels">\n'
         '<div class="options">\n'
@@ -224,6 +372,10 @@ else:
         '<script id="selection-data" type="application/json">'
         '{"handles":[],"instances":[{"bbox":["110","30","190","100"],'
         '"depth":1,"layer":0}],"selection":null}</script>\n'
+        '<canvas id="tween-canvas" width="200" height="100"></canvas>\n'
+        '<script id="tween-data" type="application/json">'
+        '{"layers":[{"keyframes":[],"name":"bottom","spans":[],"visible":true}]}</script>\n'
+        '<script id="tween-runner">' + _TWEEN_RUNNER_JS + "</script>\n"
         "</div>\n"
         '<div id="panels">\n'
         '<div class="options">\n'

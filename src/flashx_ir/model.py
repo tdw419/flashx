@@ -246,6 +246,7 @@ class PlacedInstance:
     symbol_name: str
     transform: TransformMatrix
     depth: int
+    alpha: float = 255.0
 
     def __post_init__(self):
         if not isinstance(self.symbol_name, str) or not self.symbol_name:
@@ -254,12 +255,18 @@ class PlacedInstance:
             raise TypeError("PlacedInstance.transform must be a TransformMatrix")
         if not isinstance(self.depth, int) or isinstance(self.depth, bool):
             raise TypeError("PlacedInstance.depth must be int")
+        # rung008: per-instance opacity, tweenable by motion spans
+        # (0 = fully transparent, 255 = opaque, same scale as Color.a).
+        self.alpha = _check_finite("PlacedInstance.alpha", self.alpha)
+        if not 0.0 <= self.alpha <= 255.0:
+            raise ValueError(f"PlacedInstance.alpha must be in 0-255, got {self.alpha!r}")
 
     def to_dict(self) -> dict:
         return {
             "symbol_name": self.symbol_name,
             "transform": self.transform.to_dict(),
             "depth": self.depth,
+            "alpha": self.alpha,
         }
 
     @classmethod
@@ -268,6 +275,7 @@ class PlacedInstance:
             symbol_name=d["symbol_name"],
             transform=TransformMatrix.from_dict(d["transform"]),
             depth=d["depth"],
+            alpha=d.get("alpha", 255.0),
         )
 
     def to_json(self) -> str:
@@ -351,6 +359,11 @@ class Layer:
 # Timeline
 # ----------------------------------------------------------------------
 TWEEN_KINDS = ("motion", "shape")
+# rung008: easing curves for tween spans. Deterministic formulas:
+# linear t; ease_in t*t (quadratic ease-in); ease_out t*(2-t) (quadratic
+# ease-out). Shared with flashx_shell.tween.ease and the emitted page
+# script (fxEase) — same formula, same rounding on both sides.
+EASING_KINDS = ("linear", "ease_in", "ease_out")
 
 
 @dataclass
@@ -407,10 +420,15 @@ class TweenSpan:
     kind: str
     start_index: int
     end_index: int
+    easing: str = "linear"
 
     def __post_init__(self):
         if self.kind not in TWEEN_KINDS:
             raise ValueError(f"TweenSpan.kind must be one of {TWEEN_KINDS}, got {self.kind!r}")
+        if self.easing not in EASING_KINDS:
+            raise ValueError(
+                f"TweenSpan.easing must be one of {EASING_KINDS}, got {self.easing!r}"
+            )
         for name in ("start_index", "end_index"):
             v = getattr(self, name)
             if not isinstance(v, int) or isinstance(v, bool):
@@ -419,11 +437,21 @@ class TweenSpan:
             raise ValueError("TweenSpan.start_index must be < end_index")
 
     def to_dict(self) -> dict:
-        return {"kind": self.kind, "start_index": self.start_index, "end_index": self.end_index}
+        return {
+            "kind": self.kind,
+            "start_index": self.start_index,
+            "end_index": self.end_index,
+            "easing": self.easing,
+        }
 
     @classmethod
     def from_dict(cls, d: dict) -> "TweenSpan":
-        return cls(kind=d["kind"], start_index=d["start_index"], end_index=d["end_index"])
+        return cls(
+            kind=d["kind"],
+            start_index=d["start_index"],
+            end_index=d["end_index"],
+            easing=d.get("easing", "linear"),
+        )
 
     def to_json(self) -> str:
         return _dumps(self.to_dict())
