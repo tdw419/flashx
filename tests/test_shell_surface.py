@@ -109,6 +109,17 @@ else:
         "#stage-frame { width: 100%; height: 100%; border: 0; }\n"
         "#selection-overlay { position: absolute; top: 0; left: 0; "
         "pointer-events: none; }\n"
+        # rung007: timeline grammar styles (layer rows, frame cells,
+        # keyframe/blank/out marking, playhead marker).
+        ".layer-row { white-space: nowrap; }\n"
+        ".layer-name { display: inline-block; width: 80px; }\n"
+        ".layer-eye, .layer-lock { display: inline-block; width: 24px; }\n"
+        ".cell { display: inline-block; width: 12px; height: 12px; "
+        "margin: 0 1px; background: #ffffff; }\n"
+        ".cell.kf { background: #333333; }\n"
+        ".cell.blank { background: #ffffff; border: 1px solid #333333; }\n"
+        ".cell.out { background: #c8c8c8; }\n"
+        "#playhead { color: #cc0000; font-weight: bold; }\n"
         "</style>\n"
         "</head>\n"
         "<body>\n"
@@ -120,7 +131,53 @@ else:
         '<button class="tool" data-tool="pencil">pencil</button>\n'
         '<button class="tool" data-tool="brush">brush</button>\n'
         "</div>\n"
-        '<div id="timeline">TIMELINE</div>\n'
+    )
+
+    # rung007 DELIBERATE MASTER UPDATE (one place, reviewed): the
+    # timeline region now renders the layer stack (top layer first)
+    # with per-row name/eye/lock cells, the first 20 frame cells
+    # (keyframe, blank-keyframe and out-of-duration cells marked) and
+    # the playhead at frame 1; the rung004 TIMELINE placeholder is
+    # gone. _CHROME_HEAD keeps the shared chrome through the tools
+    # region; _CHROME_MID opens the stage region; the per-doc
+    # timeline markup sits between them because the layer stack
+    # differs per document. Bundle bytes unchanged.
+    _TIMELINE_EMPTY = (
+        '<div id="timeline">\n'
+        '<div id="playhead" data-frame="1"></div>\n'
+        "</div>\n"
+    )
+    _TIMELINE_TRI = (
+        '<div id="timeline">\n'
+        '<div class="layer-row" data-layer="bottom">\n'
+        '<span class="layer-name">bottom</span>\n'
+        '<span class="layer-eye" data-visible="on">eye</span>\n'
+        '<span class="layer-lock" data-locked="off">lock</span>\n'
+        '<span class="cell" data-frame="1"></span>\n'
+        '<span class="cell out" data-frame="2"></span>\n'
+        '<span class="cell out" data-frame="3"></span>\n'
+        '<span class="cell out" data-frame="4"></span>\n'
+        '<span class="cell out" data-frame="5"></span>\n'
+        '<span class="cell out" data-frame="6"></span>\n'
+        '<span class="cell out" data-frame="7"></span>\n'
+        '<span class="cell out" data-frame="8"></span>\n'
+        '<span class="cell out" data-frame="9"></span>\n'
+        '<span class="cell out" data-frame="10"></span>\n'
+        '<span class="cell out" data-frame="11"></span>\n'
+        '<span class="cell out" data-frame="12"></span>\n'
+        '<span class="cell out" data-frame="13"></span>\n'
+        '<span class="cell out" data-frame="14"></span>\n'
+        '<span class="cell out" data-frame="15"></span>\n'
+        '<span class="cell out" data-frame="16"></span>\n'
+        '<span class="cell out" data-frame="17"></span>\n'
+        '<span class="cell out" data-frame="18"></span>\n'
+        '<span class="cell out" data-frame="19"></span>\n'
+        '<span class="cell out" data-frame="20"></span>\n'
+        "</div>\n"
+        '<div id="playhead" data-frame="1"></div>\n'
+        "</div>\n"
+    )
+    _CHROME_MID = (
         '<div id="stage">\n'
         '<iframe id="stage-frame" title="stage" srcdoc="'
     )
@@ -239,8 +296,14 @@ else:
         "&lt;/html&gt;\n"
     )
 
-    _GOLDEN_EMPTY_SURFACE = _CHROME_HEAD + _EMPTY_BUNDLE_ESCAPED + _TAIL_EMPTY
-    _GOLDEN_TRI_SURFACE = _CHROME_HEAD + _TRI_BUNDLE_ESCAPED + _TAIL_TRI
+    _GOLDEN_EMPTY_SURFACE = (
+        _CHROME_HEAD + _TIMELINE_EMPTY + _CHROME_MID
+        + _EMPTY_BUNDLE_ESCAPED + _TAIL_EMPTY
+    )
+    _GOLDEN_TRI_SURFACE = (
+        _CHROME_HEAD + _TIMELINE_TRI + _CHROME_MID
+        + _TRI_BUNDLE_ESCAPED + _TAIL_TRI
+    )
 
     # ------------------------------------------------------------------
     # (a) exact bytes: empty document

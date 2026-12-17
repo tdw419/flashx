@@ -280,14 +280,30 @@ class PlacedInstance:
 
 @dataclass
 class Layer:
-    """Ordered display-list depth slots: int depth -> PlacedInstance."""
+    """Ordered display-list depth slots + per-layer timeline and gates.
+
+    rung007 IR extension: a Layer owns its own Timeline (frames and
+    keyframes live per layer, Flash MX semantics) plus the timeline
+    header gate flags — visible (eye column, render gate) and locked
+    (lock column, edit gate). Layers list order in Scene is
+    bottom-to-top; a newly added layer goes above (appended last).
+    """
 
     name: str
     slots: Dict[int, PlacedInstance] = field(default_factory=dict)
+    timeline: "Timeline" = field(default_factory=lambda: Timeline(frame_count=1))
+    visible: bool = True
+    locked: bool = False
 
     def __post_init__(self):
         if not isinstance(self.name, str) or not self.name:
             raise ValueError("Layer.name must be a non-empty str")
+        if not isinstance(self.timeline, Timeline):
+            raise TypeError("Layer.timeline must be a Timeline")
+        if not isinstance(self.visible, bool):
+            raise TypeError("Layer.visible must be bool")
+        if not isinstance(self.locked, bool):
+            raise TypeError("Layer.locked must be bool")
 
     def place(self, instance: PlacedInstance) -> None:
         """Place an instance at its depth slot; duplicate depth is rejected."""
@@ -304,6 +320,9 @@ class Layer:
         return {
             "name": self.name,
             "slots": {str(d): self.slots[d].to_dict() for d in sorted(self.slots)},
+            "timeline": self.timeline.to_dict(),
+            "visible": self.visible,
+            "locked": self.locked,
         }
 
     @classmethod
@@ -311,6 +330,13 @@ class Layer:
         return cls(
             name=d["name"],
             slots={int(k): PlacedInstance.from_dict(v) for k, v in d["slots"].items()},
+            timeline=(
+                Timeline.from_dict(d["timeline"])
+                if "timeline" in d
+                else Timeline(frame_count=1)
+            ),
+            visible=d.get("visible", True),
+            locked=d.get("locked", False),
         )
 
     def to_json(self) -> str:
@@ -334,12 +360,15 @@ class Keyframe:
     index: int
     placements: List[PlacedInstance] = field(default_factory=list)
     shapes: List[Shape] = field(default_factory=list)
+    blank: bool = False
 
     def __post_init__(self):
         if not isinstance(self.index, int) or isinstance(self.index, bool):
             raise TypeError("Keyframe.index must be int")
         if self.index < 0:
             raise ValueError("Keyframe.index must be >= 0")
+        if not isinstance(self.blank, bool):
+            raise TypeError("Keyframe.blank must be bool")
         self.placements = [
             p if isinstance(p, PlacedInstance) else PlacedInstance(**p)
             for p in self.placements
@@ -351,6 +380,7 @@ class Keyframe:
             "index": self.index,
             "placements": [p.to_dict() for p in self.placements],
             "shapes": [s.to_dict() for s in self.shapes],
+            "blank": self.blank,
         }
 
     @classmethod
@@ -359,6 +389,7 @@ class Keyframe:
             index=d["index"],
             placements=[PlacedInstance.from_dict(p) for p in d.get("placements", [])],
             shapes=[Shape.from_dict(s) for s in d.get("shapes", [])],
+            blank=d.get("blank", False),
         )
 
     def to_json(self) -> str:
