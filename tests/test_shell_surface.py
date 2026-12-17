@@ -112,7 +112,14 @@ else:
         "</style>\n"
         "</head>\n"
         "<body>\n"
-        '<div id="tools">TOOLS</div>\n'
+        '<div id="tools">\n'
+        '<button class="tool active" data-tool="selection">selection</button>\n'
+        '<button class="tool" data-tool="rectangle">rectangle</button>\n'
+        '<button class="tool" data-tool="oval">oval</button>\n'
+        '<button class="tool" data-tool="line">line</button>\n'
+        '<button class="tool" data-tool="pencil">pencil</button>\n'
+        '<button class="tool" data-tool="brush">brush</button>\n'
+        "</div>\n"
         '<div id="timeline">TIMELINE</div>\n'
         '<div id="stage">\n'
         '<iframe id="stage-frame" title="stage" srcdoc="'
@@ -123,13 +130,23 @@ else:
     # document-level field set as read-only fields. The rung003 bundle
     # bytes and the chrome head are unchanged; per-doc tails replace the
     # single rung004 tail because the JSON layer differs per document.
+    #
+    # rung006 DELIBERATE MASTER UPDATE (one place, reviewed): the tools
+    # region now lists the TOOLS roster in panel order with the active
+    # tool marked (default active_tool="selection"), and the panels
+    # region leads with the Options section — empty for the default
+    # selection tool, which has no options. The rung003 bundle bytes are
+    # still unchanged.
     _TAIL_EMPTY = (
         '"></iframe>\n'
         '<canvas id="selection-overlay" width="550" height="400"></canvas>\n'
         '<script id="selection-data" type="application/json">'
         '{"handles":[],"instances":[],"selection":null}</script>\n'
         "</div>\n"
-        '<div id="panels">PANELS</div>\n'
+        '<div id="panels">\n'
+        '<div class="options">\n'
+        "</div>\n"
+        "</div>\n"
         '<div id="props">\n'
         '<label class="prop" data-kind="number"><span>stage-width</span>'
         '<input readonly value="550"></label>\n'
@@ -151,7 +168,10 @@ else:
         '{"handles":[],"instances":[{"bbox":["110","30","190","100"],'
         '"depth":1,"layer":0}],"selection":null}</script>\n'
         "</div>\n"
-        '<div id="panels">PANELS</div>\n'
+        '<div id="panels">\n'
+        '<div class="options">\n'
+        "</div>\n"
+        "</div>\n"
         '<div id="props">\n'
         '<label class="prop" data-kind="number"><span>stage-width</span>'
         '<input readonly value="200"></label>\n'

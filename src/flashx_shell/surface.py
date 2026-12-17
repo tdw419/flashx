@@ -33,6 +33,7 @@ from flashx_ir import Document
 from flashx_ir.export_bundle import export_bundle
 from flashx_shell.properties import fields_for
 from flashx_shell.selection import selection_payload
+from flashx_shell.tools import TOOLS, options_for
 
 __all__ = ["surface_html"]
 
@@ -56,13 +57,27 @@ def _field_value(value: object) -> str:
     return str(value)
 
 
-def surface_html(doc: Document, selection=None) -> str:
+def _option_value(kind: str, default: object) -> str:
+    """Deterministic read-only option text: toggle -> on/off, number ->
+    shared float formatting, str otherwise."""
+    if kind == "toggle":
+        return "on" if default else "off"
+    if kind == "number":
+        return _fmt(default)
+    return str(default)
+
+
+def surface_html(doc: Document, selection=None, active_tool: str = "selection") -> str:
     """Emit the editor surface HTML embedding the document's scene bundle.
 
     rung005: an optional Selection (flashx_shell.selection.Selection)
     adds the handle positions and selected ids to the selection-data
     JSON layer; without one the layer still carries every instance bbox
     so the page script (rung006 wiring) can hit-test and draw.
+
+    rung006: the tools region lists the TOOLS roster in panel order with
+    the active tool marked, and the panels region leads with the
+    Options section rendering options_for(active_tool).
     """
     bundle = export_bundle(doc)
     payload = selection_payload(doc, selection)
@@ -95,7 +110,18 @@ def surface_html(doc: Document, selection=None) -> str:
     lines.append("</style>")
     lines.append("</head>")
     lines.append("<body>")
-    lines.append('<div id="tools">TOOLS</div>')
+    # rung006: tools region lists the TOOLS roster in panel order,
+    # active tool marked; unknown tool names are rejected up front so
+    # the emitted bytes stay valid for every active_tool.
+    if active_tool not in TOOLS:
+        raise ValueError(f"unknown active tool: {active_tool!r}")
+    lines.append('<div id="tools">')
+    for tool in TOOLS:
+        cls = "tool active" if tool == active_tool else "tool"
+        lines.append(
+            '<button class="' + cls + '" data-tool="' + tool + '">' + tool + "</button>"
+        )
+    lines.append("</div>")
     lines.append('<div id="timeline">TIMELINE</div>')
     lines.append('<div id="stage">')
     lines.append(
@@ -117,7 +143,22 @@ def surface_html(doc: Document, selection=None) -> str:
         + "</script>"
     )
     lines.append("</div>")
-    lines.append('<div id="panels">PANELS</div>')
+    # rung006: panels region leads with the Options section, which swaps
+    # content per tool (UI_SPEC tool-selection grammar, item 2).
+    lines.append('<div id="panels">')
+    lines.append('<div class="options">')
+    for name, kind, default in options_for(active_tool):
+        lines.append(
+            '<label class="opt" data-kind="'
+            + kind
+            + '"><span>'
+            + name
+            + '</span><input readonly value="'
+            + html.escape(_option_value(kind, default), quote=True)
+            + '"></label>'
+        )
+    lines.append("</div>")
+    lines.append("</div>")
     # rung005: props region renders the current field set read-only.
     lines.append('<div id="props">')
     for name, kind, value in fields_for(None, doc):
