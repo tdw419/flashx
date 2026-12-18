@@ -247,6 +247,10 @@ class PlacedInstance:
     transform: TransformMatrix
     depth: int
     alpha: float = 255.0
+    # rung013: author->compiler naming-contract carrier
+    # (prefix__TEXT__action); None = unnamed (omitted from to_dict —
+    # golden-master zero-churn).
+    name: Optional[str] = None
 
     def __post_init__(self):
         if not isinstance(self.symbol_name, str) or not self.symbol_name:
@@ -260,14 +264,23 @@ class PlacedInstance:
         self.alpha = _check_finite("PlacedInstance.alpha", self.alpha)
         if not 0.0 <= self.alpha <= 255.0:
             raise ValueError(f"PlacedInstance.alpha must be in 0-255, got {self.alpha!r}")
+        if self.name is not None and (not isinstance(self.name, str) or not self.name):
+            raise ValueError(
+                f"PlacedInstance.name must be a non-empty str or None, got {self.name!r}"
+            )
 
     def to_dict(self) -> dict:
-        return {
+        d: dict = {
             "symbol_name": self.symbol_name,
             "transform": self.transform.to_dict(),
             "depth": self.depth,
             "alpha": self.alpha,
         }
+        # rung013 golden-master zero-churn: omit "name" when None
+        # (matching the from_dict d.get(...) idiom used for alpha).
+        if self.name is not None:
+            d["name"] = self.name
+        return d
 
     @classmethod
     def from_dict(cls, d: dict) -> "PlacedInstance":
@@ -276,6 +289,7 @@ class PlacedInstance:
             transform=TransformMatrix.from_dict(d["transform"]),
             depth=d["depth"],
             alpha=d.get("alpha", 255.0),
+            name=d.get("name"),
         )
 
     def to_json(self) -> str:
