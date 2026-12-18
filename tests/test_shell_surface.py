@@ -742,7 +742,8 @@ else:
         "<script id=\"document-io\">"
         + _DOC_IO_GOLDEN
         + "</script>\n"
-        "</div>\n"
+        + '<script id="bridge-client">\n(function () {\n  var fxSendSeq = 0;\n  function sendCommand(cmd, args) {\n    fxSendSeq = fxSendSeq + 1;\n    var payload = JSON.stringify({cmd: cmd, args: args || {}, seq: fxSendSeq});\n    if (window.webkit && window.webkit.messageHandlers\n        && window.webkit.messageHandlers.flashx) {\n      window.webkit.messageHandlers.flashx.postMessage(payload);\n      return null;\n    }\n    console.log("no bridge handler: " + payload);\n    return null;\n  }\n  window.sendCommand = sendCommand;\n})();\n</script>\n'
+                "</div>\n"
         "</body>\n"
         "</html>\n"
     )
@@ -1009,7 +1010,8 @@ else:
         "<script id=\"document-io\">"
         + _DOC_IO_GOLDEN
         + "</script>\n"
-        "</div>\n"
+        + '<script id="bridge-client">\n(function () {\n  var fxSendSeq = 0;\n  function sendCommand(cmd, args) {\n    fxSendSeq = fxSendSeq + 1;\n    var payload = JSON.stringify({cmd: cmd, args: args || {}, seq: fxSendSeq});\n    if (window.webkit && window.webkit.messageHandlers\n        && window.webkit.messageHandlers.flashx) {\n      window.webkit.messageHandlers.flashx.postMessage(payload);\n      return null;\n    }\n    console.log("no bridge handler: " + payload);\n    return null;\n  }\n  window.sendCommand = sendCommand;\n})();\n</script>\n'
+                "</div>\n"
         "</body>\n"
         "</html>\n"
     )

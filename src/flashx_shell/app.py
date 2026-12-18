@@ -29,7 +29,7 @@ import sys
 
 from flashx_ir import Document
 from flashx_ir.persistence import FormatError, load as _load_document
-from flashx_shell.surface import surface_html
+from flashx_shell.surface import BRIDGE_CLIENT_JS, surface_html
 
 try:
     import gi
@@ -44,7 +44,7 @@ except (ImportError, ValueError) as exc:  # gi missing, or namespace absent
     WebKit = None
     _GI_ERROR = f"{type(exc).__name__}: {exc}"
 
-__all__ = ["HAS_GTK_WEBKIT", "build_window", "main"]
+__all__ = ["HAS_GTK_WEBKIT", "build_window", "wire_bridge", "main"]
 
 HAS_GTK_WEBKIT = Gtk is not None and WebKit is not None
 
@@ -80,6 +80,60 @@ def build_window(doc: Document | None = None):
 
     application.connect("activate", on_activate)
     return application
+
+
+def wire_bridge(webview, ctx) -> None:
+    """rung012 — wire the JS<->Python bridge onto a WebKitWebView.
+
+    ctx is {"doc": Document, "state": bridge.EditState} — the live editor
+    context the message handler mutates. Registers a UserContentManager
+    script message handler named "flashx": the callback decodes the page
+    message, dispatches it through flashx_shell.bridge.dispatch, and on a
+    changed document re-emits the FULL surface via load_html (simplest
+    correct re-render for v1: full-document reload, no incremental DOM).
+
+    Raises RuntimeError when GTK4/WebKit is unavailable (the import
+    without-gi law from rung004 holds — this module imports fine, only
+    wiring needs the bindings).
+    """
+    if not HAS_GTK_WEBKIT:
+        raise RuntimeError(
+            "GTK4/WebKit unavailable: cannot wire the flashx bridge. "
+            "Reason: " + (_GI_ERROR or "unknown import failure")
+            + ". The gi bindings for Gtk 4.0 / WebKit 6.0 are only importable "
+            "from /usr/bin/python3 (3.12) on this machine — see "
+            "docs/SHELL_PROBE.md (run WebView processes with "
+            "WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1)."
+        )
+    # local import keeps the module-level bridge import gi-free
+    from flashx_shell import bridge as _bridge
+
+    manager = webview.get_user_content_manager()
+    settings = webview.get_settings()
+    settings.set_javascript_can_access_clipboard(True)
+
+    def _on_script_message(manager_, payload):
+        raw = payload.get_str() if hasattr(payload, "get_str") else str(payload)
+        doc, state = ctx["doc"], ctx["state"]
+        doc2, state2, changed, _reply = _bridge.decode_and_dispatch(doc, raw, state)
+        ctx["doc"], ctx["state"] = doc2, state2
+        if changed:
+            # v1 re-render: full-document reload, no incremental DOM
+            webview.load_html(
+                surface_html(doc2, **_bridge.surface_args(doc2, state2)), None
+            )
+        return False
+
+    manager.register_script_message_handler("flashx")
+    manager.connect("script-message-received::flashx", _on_script_message)
+    manager.add_script(
+        WebKit.UserScript(
+            BRIDGE_CLIENT_JS,
+            WebKit.UserContentInjectTopFrame,
+            WebKit.UserScriptInjectDocumentStart,
+        ),
+        None,
+    )
 
 
 def main(argv=None) -> int:

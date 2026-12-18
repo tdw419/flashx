@@ -180,6 +180,29 @@ def _tween_payload(doc: Document) -> str:
 # fxRenderFrame(n) redraws #tween-canvas for frame n. Both sides are
 # deterministic; the golden equivalence test runs the same midpoint
 # through node and through tween.py.
+# rung012 — the bridge client: defines window.sendCommand (seq counter +
+# webkit messageHandlers.flashx postMessage) with a guard so a
+# non-WebKit context degrades to a no-op logger. Emitted inside the
+# surface under <script id="bridge-client">; pure emission, no gi.
+BRIDGE_CLIENT_JS = (
+    "\n"
+    "(function () {\n"
+    "  var fxSendSeq = 0;\n"
+    "  function sendCommand(cmd, args) {\n"
+    "    fxSendSeq = fxSendSeq + 1;\n"
+    "    var payload = JSON.stringify({cmd: cmd, args: args || {}, seq: fxSendSeq});\n"
+    "    if (window.webkit && window.webkit.messageHandlers\n"
+    "        && window.webkit.messageHandlers.flashx) {\n"
+    "      window.webkit.messageHandlers.flashx.postMessage(payload);\n"
+    "      return null;\n"
+    "    }\n"
+    "    console.log(\"no bridge handler: \" + payload);\n"
+    "    return null;\n"
+    "  }\n"
+    "  window.sendCommand = sendCommand;\n"
+    "})();\n"
+)
+
 _TWEEN_RUNNER_JS = (
     "\n"
     "function fxEase(t, kind) {\n"
@@ -647,6 +670,8 @@ def surface_html(doc: Document, selection=None, active_tool: str = "selection") 
         + "</script>"
     )
     lines.append('<script id="document-io">' + _DOC_IO_JS + "</script>")
+    # rung012 — the guarded bridge client (sendCommand -> messageHandlers.flashx)
+    lines.append('<script id="bridge-client">' + BRIDGE_CLIENT_JS + "</script>")
     lines.append("</div>")
     lines.append("</body>")
     lines.append("</html>")
