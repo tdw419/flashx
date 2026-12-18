@@ -137,6 +137,15 @@ Deliverables:
   says surface=null present). Implementation and repro must both
   emit/expect exactly this — no further re-speccing.
 
+- CLIENT-SCRIPT EXPORT NAME (rung012 measured — three consecutive park
+  trips on this): surface.py exports `BRIDGE_CLIENT_JS` (exact name,
+  NO leading underscore). The repro must import exactly that. A repro
+  importing a nonexistent name (e.g. `_BRIDGE_CLIENT_JS`) is a
+  collection error (rc=2), which the RED gate refuses — the repro
+  yields rc=1 (assertion failure) or GREEN, nothing else. Before
+  finalizing the repro, check every `from flashx_shell.surface import
+  ...` name exists: BRIDGE_CLIENT_JS, surface_html.
+
 - SURFACE GOLDEN WHACK-A-MOLE (rung012 measured): surface.py bytes are
   pinned in EIGHT test files (test_e2e_golden.py via _GOLDEN_SURFACE_SHA,
   test_shell_surface.py, test_panels.py, test_selection.py,
