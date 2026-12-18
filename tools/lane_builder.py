@@ -372,13 +372,17 @@ def main() -> int:
             # gate. stdout is the proposal; same gates judge it.
             from harness_first.pipeline.llm import generator_workdir
             budget = int(os.environ.get("HFS_BUILDER_CLI_BUDGET", "1200"))
+            # rung012 measured: complex rungs exhaust 30 turns mid-implementation
+            # (3 consecutive GREEN failures, each "Iteration budget reached");
+            # 45 gives complex rungs headroom without changing default behavior.
+            max_turns = os.environ.get("HFS_BUILDER_MAX_TURNS", "30")
             base = git(repo, "rev-parse", "HEAD")
             with generator_workdir(str(repo)) as wt:
                 gpf = run_dir / f"{pf.stem}_wt.txt"
                 gpf.write_text(prompt.replace("{GENERATOR_ROOT}", str(wt)))
                 argv = ["hermes", "chat", "--query-file", str(gpf),
                         "--oneshot", "--yolo", "--format", "text",
-                        "--max-turns", "30",
+                        "--max-turns", max_turns,
                         "--run-budget", str(budget)]
                 try:
                     r = subprocess.run(argv, cwd=wt, capture_output=True,
