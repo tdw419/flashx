@@ -108,6 +108,13 @@ def normalize_generator_output(raw: str) -> str:
     return raw[ti:pi + 8 + m.end()] if m else raw[ti:]
 
 
+def extract_block(text: str, name: str) -> str | None:
+    """First line-anchored ```<name> fenced block's body, or None."""
+    m = re.search(r"^```" + re.escape(name) + r"[ \t]*\r?\n(.*?)^`{3,}[ \t]*\r?$",
+                  text, re.M | re.S)
+    return m.group(1) if m else None
+
+
 def salvage_worktree(wt: str, base: str) -> str | None:
     """Worktree-diff salvage: if the generator transcript has no parseable
     solution but the agent DID change its throwaway worktree, synthesize
@@ -332,6 +339,16 @@ def main() -> int:
             parts.append("PREVIOUS ATTEMPT was rejected before verification "
                          f"with: {state['parse_error']}\nRe-emit in the "
                          "mandatory output format.")
+        repro_cache = repo / ".factory" / "repros" / f"{task.id}_repro.py"
+        if repro_cache.exists():
+            parts.append(
+                "REPRO CACHE: a known-good test block from a previous attempt "
+                f"is cached at .factory/repros/{task.id}_repro.py (relative to "
+                "the worktree root). PREFER reusing it VERBATIM as your ```test "
+                "block; only change it if a frozen ticket contract requires "
+                "new tests. A repro that references a name the tree does not "
+                "export (or any other collection error, pytest rc=2) wastes "
+                "the whole attempt — rc=2 is refused by the RED gate.")
         if feedback:
             parts.append(f"PREVIOUS ATTEMPT FEEDBACK: {feedback}\n"
                          "Fix the named failures without regressing the "
@@ -385,6 +402,27 @@ def main() -> int:
                     proposal_text = sol
                 except ProposalFormatError:
                     proposal_text = salvage_worktree(wt, base) or sol
+                # REPRO SPLICE SALVAGE (measured: rung012 parked 3x on a
+                # one-token repro bug — rc=2 collection error). When the
+                # previous gate failure was a RED collection error and a
+                # known-good cached repro exists, the generator's fresh
+                # repro is suspect: splice the cached test block over it
+                # and keep the generator's patch. Costs one splice, saves
+                # a wasted generator run + attempt.
+                if (state.get("last_red_rc") == 2
+                        and (repo / ".factory" / "repros" /
+                             f"{task.id}_repro.py").exists()):
+                    cached = (repo / ".factory" / "repros"
+                              / f"{task.id}_repro.py").read_text()
+                    gen_patch = extract_block(proposal_text, "patch")
+                    if gen_patch is not None and \
+                            extract_block(proposal_text, "test") != cached:
+                        proposal_text = ("```test\n" + cached.rstrip()
+                                         + "\n```\n\n```patch\n"
+                                         + gen_patch.rstrip() + "\n```\n")
+                        print("[lane_builder] RED rc=2 with cached repro: "
+                              "spliced cached test block over the "
+                              "generator's (patch kept)", flush=True)
                 (run_dir / f"attempt_out_{len(state['hist']) - 1}.txt"
                  ).write_text(stdout)
                 (run_dir / f"attempt_proposal_{len(state['hist']) - 1}.txt"
@@ -404,6 +442,21 @@ def main() -> int:
         gates = v.gates or []
         passed = sum(1 for g in gates if g.passed)
         total = max(len(gates), 1)
+        # Record the RED gate outcome for the executor's splice salvage,
+        # and cache the repro (test block) whenever RED passes — it is
+        # then the known-good fallback for later rc=2 collection errors.
+        red_gates = [g for g in gates if "red" in str(g.gate).lower()]
+        state["last_red_rc"] = next(
+            (g.rc for g in red_gates if not g.passed), None)
+        if any(g.passed for g in red_gates):
+            tb = extract_block(output, "test")
+            if tb:
+                cache = repo / ".factory" / "repros" / f"{task.id}_repro.py"
+                cache.parent.mkdir(parents=True, exist_ok=True)
+                if not cache.exists() or cache.read_text() != tb:
+                    cache.write_text(tb)
+                    print(f"[lane_builder] repro cached: {cache}",
+                          flush=True)
         if v.ok:
             state["card"] = card
             return Verdict(ok=True, passed=passed, total=total)
