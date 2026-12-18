@@ -97,13 +97,14 @@ else:
         "<title>flashx editor surface</title>\n"
         "<style>\n"
         "body { margin: 0; display: grid; grid-template-columns: 64px 1fr 220px; grid-template-rows: 140px 1fr 64px; height: 100vh; background: #c8c8c8; font: 11px sans-serif; }\n"
-        "#tools { grid-column: 1; grid-row: 1 / 3; background: #d9d9d9; }\n"
-        "#timeline { grid-column: 2 / 4; grid-row: 1; background: #e3e3e3; }\n"
+        "#tools { grid-column: 1; grid-row: 1 / 4; background: #d9d9d9; }\n"
+        "#timeline { grid-column: 2; grid-row: 1; background: #e3e3e3; }\n"
         "#stage { grid-column: 2; grid-row: 2; background: #ffffff; position: relative; }\n"
-        "#panels { grid-column: 3; grid-row: 2 / 4; background: #d9d9d9; }\n"
-        "#props { grid-column: 2 / 4; grid-row: 3; background: #e3e3e3; }\n"
+        "#panels { grid-column: 3; grid-row: 1 / 4; background: #d9d9d9; }\n"
+        "#props { grid-column: 2; grid-row: 3; background: #e3e3e3; }\n"
         "#stage-frame { width: 100%; height: 100%; border: 0; }\n"
         "#selection-overlay { position: absolute; top: 0; left: 0; pointer-events: none; }\n"
+        "#tween-canvas { position: absolute; top: 0; left: 0; }\n"
         ".layer-row { white-space: nowrap; }\n"
         ".layer-name { display: inline-block; width: 80px; }\n"
         ".layer-eye, .layer-lock { display: inline-block; width: 24px; }\n"
@@ -1104,11 +1105,14 @@ else:
         assert "grid-template-columns: 64px 1fr 220px" in out
         assert "grid-template-rows: 140px 1fr 64px" in out
         # each region is anchored to its probe-measured grid area
-        assert "#tools { grid-column: 1; grid-row: 1 / 3;" in out
-        assert "#timeline { grid-column: 2 / 4; grid-row: 1;" in out
+        # rung011: corrected grid — #tools/#panels full height,
+        # #timeline/#props column 2 only (no panel-column overlap)
+        assert "#tools { grid-column: 1; grid-row: 1 / 4;" in out
+        assert "#timeline { grid-column: 2; grid-row: 1;" in out
         assert "#stage { grid-column: 2; grid-row: 2;" in out
-        assert "#panels { grid-column: 3; grid-row: 2 / 4;" in out
-        assert "#props { grid-column: 2 / 4; grid-row: 3;" in out
+        assert "#panels { grid-column: 3; grid-row: 1 / 4;" in out
+        assert "#props { grid-column: 2; grid-row: 3;" in out
+        assert "#tween-canvas { position: absolute; top: 0; left: 0;" in out
 
     # ------------------------------------------------------------------
     # (d) determinism: two emissions byte-equal; distinct docs differ

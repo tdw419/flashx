@@ -571,7 +571,9 @@ else:
     '</html>\n'
     )
 
-    _GOLDEN_SURFACE_SHA = "aa01476a5d3d2d4eb8796d7fc6538f45a45495af69ad5c4131fafc62d03585c4"
+    # rung011: surface bytes changed (grid repair + #tween-canvas overlay
+    # positioning) — recomputed via the docs/E2E_FIXTURE.md recipe.
+    _GOLDEN_SURFACE_SHA = "55d3d0fa0f7e90537b9813f1dc2902b0fa28c876f360fed12ab2f248f3e3fc55"
 
     # ------------------------------------------------------------------
     # (a) saved document JSON — exact bytes

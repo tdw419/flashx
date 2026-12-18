@@ -8,11 +8,11 @@ docs/SHELL_PROBE.md, verbatim dimensions:
   columns: 64px tools | 1fr stage | 220px panels
   rows:    140px timeline | 1fr stage row | 64px properties
 
-  #tools    grid-column: 1; grid-row: 1 / 3
-  #timeline grid-column: 2 / 4; grid-row: 1
+  #tools    grid-column: 1; grid-row: 1 / 4   (full height, rung011)
+  #timeline grid-column: 2; grid-row: 1
   #stage    grid-column: 2; grid-row: 2
-  #panels   grid-column: 3; grid-row: 2 / 4
-  #props    grid-column: 2 / 4; grid-row: 3
+  #props    grid-column: 2; grid-row: 3      (col 2 only, rung011)
+  #panels   grid-column: 3; grid-row: 1 / 4 (full height, rung011)
 
 The stage cell embeds the rung003 canvas bundle (flashx_ir.export_bundle)
 VERBATIM inside an <iframe srcdoc="...">, so the bundle's byte layout,
@@ -447,19 +447,28 @@ def surface_html(doc: Document, selection=None, active_tool: str = "selection") 
         "grid-template-rows: 140px 1fr 64px; height: 100vh; "
         "background: #c8c8c8; font: 11px sans-serif; }"
     )
-    lines.append("#tools { grid-column: 1; grid-row: 1 / 3; background: #d9d9d9; }")
-    lines.append("#timeline { grid-column: 2 / 4; grid-row: 1; background: #e3e3e3; }")
+    # rung011: corrected docked grid (probe + docs/UI_SPEC.md) — #tools
+    # and #panels span the full height; #timeline and #props live in
+    # column 2 only, so nothing overlaps the right panel column.
+    lines.append("#tools { grid-column: 1; grid-row: 1 / 4; background: #d9d9d9; }")
+    lines.append("#timeline { grid-column: 2; grid-row: 1; background: #e3e3e3; }")
     lines.append(
         "#stage { grid-column: 2; grid-row: 2; background: #ffffff; "
         "position: relative; }"
     )
-    lines.append("#panels { grid-column: 3; grid-row: 2 / 4; background: #d9d9d9; }")
-    lines.append("#props { grid-column: 2 / 4; grid-row: 3; background: #e3e3e3; }")
+    lines.append("#panels { grid-column: 3; grid-row: 1 / 4; background: #d9d9d9; }")
+    lines.append("#props { grid-column: 2; grid-row: 3; background: #e3e3e3; }")
     lines.append("#stage-frame { width: 100%; height: 100%; border: 0; }")
     lines.append(
         "#selection-overlay { position: absolute; top: 0; left: 0; "
         "pointer-events: none; }"
     )
+    # rung011: the tween canvas sits after #stage-frame in the DOM but
+    # must overlay the stage — same absolute positioning as
+    # #selection-overlay. Positioned elements stack above the in-flow
+    # iframe, so no explicit z-index is needed (bundle iframe below,
+    # overlay canvases above).
+    lines.append("#tween-canvas { position: absolute; top: 0; left: 0; }")
     # rung007: timeline region grammar styles (layer rows, frame cells,
     # keyframe/blank/out marking, playhead marker).
     lines.append(".layer-row { white-space: nowrap; }")

@@ -24,9 +24,11 @@ happens at import time; main() is the entrypoint.
 
 from __future__ import annotations
 
+import argparse
 import sys
 
 from flashx_ir import Document
+from flashx_ir.persistence import FormatError, load as _load_document
 from flashx_shell.surface import surface_html
 
 try:
@@ -81,6 +83,34 @@ def build_window(doc: Document | None = None):
 
 
 def main(argv=None) -> int:
-    """Entrypoint: build the shell application and run the GTK main loop."""
-    application = build_window()
-    return application.run(sys.argv if argv is None else argv)
+    """Entrypoint: build the shell application and run the GTK main loop.
+
+    rung011: an optional positional path to a flashx-json document builds
+    the surface from flashx_ir.persistence.load(path); without one the
+    empty default document is used (previous behavior). A refused
+    document (persistence.FormatError) prints a clear message to stderr
+    and exits with code 2 — the shell never starts from a misparsed file.
+    """
+    raw = list(sys.argv if argv is None else argv)
+    parser = argparse.ArgumentParser(
+        prog="flashx", description="flashx editor shell"
+    )
+    parser.add_argument(
+        "document",
+        nargs="?",
+        default=None,
+        help="path to a flashx-json document (optional)",
+    )
+    path = parser.parse_args(raw[1:]).document
+    doc = Document()
+    if path is not None:
+        try:
+            doc = _load_document(path)
+        except FormatError as exc:
+            print(
+                f"flashx: cannot load {path!r}: {exc}",
+                file=sys.stderr,
+            )
+            return 2
+    application = build_window(doc)
+    return application.run(raw)
