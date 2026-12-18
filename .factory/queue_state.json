@@ -115,15 +115,15 @@
       "commit": "d05df43951f8"
     },
     "rung011": {
-      "status": "IN_PROGRESS",
+      "status": "LANDED",
       "title": "surface layout repair + CLI document loading",
       "ticket": ".factory/tickets/rung011.md",
       "receipt": ".factory/receipts/rung011_RECEIPT.md",
       "claimed_by": "flashx-builder",
       "opened": "2026-12-18T00:54:39.314339+00:00",
       "claimed_at": "2026-12-18T00:55:43.745692+00:00",
-      "landed_at": null,
-      "commit": null
+      "landed_at": "2026-12-18T01:00:46.020392+00:00",
+      "commit": "2b53cc591731"
     }
   },
   "infra_notes": [],
