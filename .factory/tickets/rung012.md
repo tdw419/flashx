@@ -117,6 +117,26 @@ Deliverables:
   Do NOT return changed=True unconditionally — the repro's
   no-op tests assert exactly this distinction.
 
+- REPLY ENVELOPE CONTRACT (rung012 measured — tick 24 died on this;
+  the spec is now FROZEN, tests AND implementation must match it):
+  dispatch(doc, command, state) -> (doc', state', changed, reply)
+  where reply is a JSON STRING (deterministic bytes). Tests MUST
+  parse it (json.loads) before indexing — indexing the raw string
+  raises TypeError and is a test bug, not an implementation bug.
+  SUCCESS envelope: {"seq": int, "changed": bool,
+    "state": <doc-json dict>, "surface": <html str>}.
+  ERROR envelope (unknown command / bad args / handler crash — the
+  no-mutation invariant): {"seq": int, "changed": false,
+    "surface": null, "error": {"cmd": <command name>,
+    "message": <human-readable>}}. "state" is ABSENT from error
+    replies (never emit a stale doc state alongside an error).
+  encode_reply(doc, surface, seq, changed=True) -> JSON string,
+  same envelope shape; decode/encode round trips preserve seq.
+  This contract supersedes every earlier draft in prior attempt
+  repros (attempt 0 wanted surface absent on errors; FROZEN shape
+  says surface=null present). Implementation and repro must both
+  emit/expect exactly this — no further re-speccing.
+
 - SURFACE GOLDEN WHACK-A-MOLE (rung012 measured): surface.py bytes are
   pinned in EIGHT test files (test_e2e_golden.py via _GOLDEN_SURFACE_SHA,
   test_shell_surface.py, test_panels.py, test_selection.py,
