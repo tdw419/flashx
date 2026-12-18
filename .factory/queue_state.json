@@ -126,15 +126,15 @@
       "commit": "2b53cc591731"
     },
     "rung012": {
-      "status": "IN_PROGRESS",
+      "status": "LANDED",
       "title": "WebKit JS<->Python bridge + live re-render",
       "ticket": ".factory/tickets/rung012.md",
       "receipt": ".factory/receipts/rung012_RECEIPT.md",
       "claimed_by": "flashx-builder",
       "opened": "2026-12-18T01:03:33.181637+00:00",
       "claimed_at": "2026-12-18T01:04:31.900959+00:00",
-      "landed_at": null,
-      "commit": null
+      "landed_at": "2026-12-18T13:27:27.086061+00:00",
+      "commit": "185904083ce8"
     },
     "rung013": {
       "status": "LANDED",
