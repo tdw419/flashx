@@ -94,6 +94,29 @@ Deliverables:
   class this rung already burned 3 attempts on — delegate, do not
   duplicate.
 
+- CHANGED-FLAG + EDGE SEMANTICS (rung012 measured — tick 22/23 both
+  died on these exact cases; implement verbatim):
+  select_click(x, y, shift):
+    shift=false -> Selection.click: topmost hit becomes the sole
+      selection; clicking EMPTY AREA clears to []. changed=True iff
+      the selected list differs after vs before. So: click empty area
+      with [] already selected -> changed=False (the noop case the
+      repro asserts); click empty area with [X] selected -> clears,
+      changed=True.
+    shift=true -> Selection.shift_click: toggle hit membership,
+      PRESERVING first-selected order (append on add; remove keeps
+      the remaining items' relative order). changed=True iff
+      membership actually changed; shift-click on EMPTY AREA toggles
+      nothing -> changed=False.
+  select_marquee -> Selection.marquee: every bbox-intersecting
+    instance in STAGE ORDER (not click order); changed=True iff the
+    selected list differs.
+  For MUTATING handlers (tools, timeline, props): changed=True iff
+  the Document changed. For selection-only handlers: changed iff the
+  EDIT STATE changed. encode_reply carries changed verbatim.
+  Do NOT return changed=True unconditionally — the repro's
+  no-op tests assert exactly this distinction.
+
 - SURFACE GOLDEN WHACK-A-MOLE (rung012 measured): surface.py bytes are
   pinned in EIGHT test files (test_e2e_golden.py via _GOLDEN_SURFACE_SHA,
   test_shell_surface.py, test_panels.py, test_selection.py,
