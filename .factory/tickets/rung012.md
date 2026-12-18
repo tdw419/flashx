@@ -78,6 +78,22 @@ Deliverables:
       else:
           ... protocol + dispatch tests ...
 
+- SELECTION/EDIT-STATE CONTRACT (rung012 measured — attempts failed on
+  exactly this): selection and active-tool are EDIT STATE, not IR
+  state. Model them as a small dataclass `EditState(active_tool:
+  str = "selection", selected: list = <empty>)` living OUTSIDE the
+  Document (the IR never stores selection). dispatch signature:
+  `dispatch(doc, command, state) -> (doc', state', changed, reply)`.
+  Selection handlers MUST DELEGATE to rung005's flashx_shell.selection
+  (Selection(doc).click / shift semantics / marquee) — instance
+  identity is the (layer_index, depth) tuple, first-selected order —
+  NEVER re-implement hit testing or a parallel identity scheme.
+  surface_args(doc, state)["selection"] exposes the selected tuples
+  as-is (list of [layer_index, depth] pairs in JSON) or null when
+  empty. Re-implementing selection inside bridge.py is the defect
+  class this rung already burned 3 attempts on — delegate, do not
+  duplicate.
+
 - SURFACE GOLDEN WHACK-A-MOLE (rung012 measured): surface.py bytes are
   pinned in EIGHT test files (test_e2e_golden.py via _GOLDEN_SURFACE_SHA,
   test_shell_surface.py, test_panels.py, test_selection.py,
