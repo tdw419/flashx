@@ -44,12 +44,12 @@ cd /home/jericho/.hermes/cache/scratch/rung013_verify/red && PYTHONPATH=src /usr
 
 ## What this does NOT prove (proof-limiting section — required)
 
-- No `.rts.png` was compiled during this rung: `compile_rts` shells out
-  to the external geometry_os_glyph toolchain and is skipif-gated — the
-  hermetic suite never executes it (toolchain presence varies by host).
-- No visual verification of any compiled page: spec bytes and laws are
-  proven; the rendered artifact is a dogfood pass against a booted
-  tenant (Arc 2).
+- No *visual* verification of the compiled page: a post-landing smoke
+  compile DID run (`compile_rts` on a 2-page doc at /tmp/r013_smoke_spec
+  .json -> /tmp/r013_smoke.rts.png, PNG 4096x4096 RGBA, 132390 bytes,
+  manifest emitted), proving the toolchain shell-out works — but nobody
+  has booted that page in a tenant to see it rendered. Visual
+  verification is the Arc-2 dogfood pass.
 - Landing provenance: this rung was authored by a cloud generator in a
   disposable worktree and landed by the operator on explicit Jericho GO
   while rung012 held tick.lock — it did NOT pass through the lane's

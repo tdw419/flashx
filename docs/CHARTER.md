@@ -57,7 +57,8 @@ golden-master update per docs/E2E_FIXTURE.md. Then live wiring:
   existing pixel_page_compile.py + glyph_assemble_words -> <name>.rts.png
   (chartered 2026-12-17 from Jericho's rts.png request; Geometry OS
   gains a visual authoring front-end; toolchain is our own code —
-  clean-room law untouched). Status: QUEUED
+  clean-room law untouched). LANDED a95254f (2026-12-18, operator landing
+  on Jericho GO while rung012 held tick.lock; smoke .rts.png compiled).
 - Rung R014: live stage pointer/keyboard wiring (tool select, draw,
   click/shift/marquee select, handle drag). Status: QUEUED
 - Rung R015: live timeline + playback wiring (F5/F6/F7, scrub,
