@@ -39,6 +39,27 @@ Ladder (digest watches `- Rung` status lines in this file):
 Gray zone (explicit future rungs, not rot): SWF6 emitter over a documented
 subset; ActionScript panel; legacy document interop.
 
+## Arc 1 — interactive shell (R011-R015, chartered 2026-12-17)
+
+Semantic review of the R001-R010 landing caught two headless-invisible
+layout defects in surface.py (verified against code: grid cell
+collision at (3,3) between #props and #panels; #tween-canvas in normal
+flow overflowing #stage) — R011 fixes them with a deliberate
+golden-master update per docs/E2E_FIXTURE.md. Then live wiring:
+
+- Rung R011: surface layout repair (grid per probe layout: tools col1
+  rows 1/4, timeline col2 row1, stage col2 row2, props col2 row3,
+  panels col3 rows 1/4; tween-canvas position:absolute) + CLI document
+  loading in app.py + golden-master refresh. Status: QUEUED
+- Rung R012: WebKit6 UserContentManager JS<->Python command/state
+  bridge + live re-render loop. Status: QUEUED
+- Rung R013: live stage pointer/keyboard wiring (tool select, draw,
+  click/shift/marquee select, handle drag). Status: QUEUED
+- Rung R014: live timeline + playback wiring (F5/F6/F7, scrub,
+  play/stop tween loop, layer eye/lock/add/rename). Status: QUEUED
+- Rung R015: live panel commit wiring (Properties, Mixer/Swatches ->
+  IR mutation) + Save/Open/Export actions. Status: QUEUED
+
 Every rung: builder = harness_first two-tier harness (tools/lane_builder.py);
 verify = pytest; receipt in .factory/receipts/<rung>.md. Clean-room law is
 binding on every builder prompt (see README.md).

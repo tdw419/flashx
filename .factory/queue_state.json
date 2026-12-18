@@ -113,6 +113,17 @@
       "claimed_at": "2026-12-17T21:33:53.617721+00:00",
       "landed_at": "2026-12-17T21:44:20.979217+00:00",
       "commit": "d05df43951f8"
+    },
+    "rung011": {
+      "status": "OPEN",
+      "title": "surface layout repair + CLI document loading",
+      "ticket": ".factory/tickets/rung011.md",
+      "receipt": ".factory/receipts/rung011_RECEIPT.md",
+      "claimed_by": null,
+      "opened": "2026-12-18T00:54:39.314339+00:00",
+      "claimed_at": null,
+      "landed_at": null,
+      "commit": null
     }
   },
   "infra_notes": [],
