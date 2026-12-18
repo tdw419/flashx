@@ -148,15 +148,15 @@
       "commit": "a95254f"
     },
     "rung014": {
-      "status": "IN_PROGRESS",
+      "status": "LANDED",
       "title": "live stage pointer/keyboard wiring",
       "ticket": ".factory/tickets/rung014.md",
       "receipt": ".factory/receipts/rung014_RECEIPT.md",
       "claimed_by": "flashx-builder",
       "opened": "2026-12-18T02:49:25.128950+00:00",
       "claimed_at": "2026-12-18T13:37:40.941412+00:00",
-      "landed_at": null,
-      "commit": null
+      "landed_at": "2026-12-18T13:44:22.241656+00:00",
+      "commit": "4b5d2a639c67"
     },
     "rung015": {
       "status": "OPEN",
