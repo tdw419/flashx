@@ -77,3 +77,14 @@ Deliverables:
               assert False, "flashx_shell.bridge not implemented yet (RED leg)"
       else:
           ... protocol + dispatch tests ...
+
+- SURFACE GOLDEN WHACK-A-MOLE (rung012 measured): surface.py bytes are
+  pinned in EIGHT test files (test_e2e_golden.py via _GOLDEN_SURFACE_SHA,
+  test_shell_surface.py, test_panels.py, test_selection.py,
+  test_surface_layout.py, test_timeline.py, test_tools.py,
+  test_tween.py). Fixing ONE master surfaces the next failure and the
+  attempt budget dies at 96-97/97 green. STRATEGY (mandatory): after
+  implementing, run the FULL suite ONCE, collect every failing
+  surface-master test, and update ALL stale masters in ONE pass using
+  the docs/E2E_FIXTURE.md recipe, each with a rung012 comment — do not
+  fix masters one retry at a time.
