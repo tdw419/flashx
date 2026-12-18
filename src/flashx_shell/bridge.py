@@ -57,12 +57,20 @@ import json
 from dataclasses import dataclass, field
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
+from flashx_ir import Keyframe, LibrarySymbol, Timeline
 from flashx_ir.persistence import canonical_text, load as _fx_load, save as _fx_save
 from flashx_ir.model import Document
 from flashx_shell import panels, timeline
 from flashx_shell.selection import Selection
 from flashx_shell.surface import BRIDGE_CLIENT_JS, surface_html
-from flashx_shell.tools import TOOLS
+from flashx_shell.tools import (
+    DRAG_TOOLS,
+    TOOLS,
+    DragState,
+    begin_drag,
+    end_drag,
+    update_drag,
+)
 
 __all__ = [
     "BridgeError",
@@ -105,6 +113,14 @@ class EditState:
     active_tool: str = "selection"
     selected: List[Tuple[int, int]] = field(default_factory=list)
     mixer: Dict[str, Any] = field(default_factory=panels.mixer_state)
+    # rung014: the in-flight drag gesture (a rung006 DragState) between
+    # tool_drag_begin / tool_drag_update / tool_drag_end. SIMPLEST
+    # CORRECT design: the gesture rides the EditState (one EditState ==
+    # one editor session) instead of a bridge session dict — dispatch
+    # handlers are pure (doc, command, state) functions, so any
+    # cross-command gesture state must live on the state object to
+    # survive the stateless dispatch loop.
+    drag: Optional[DragState] = None
 
 
 def decode(raw: Any) -> Command:
@@ -189,6 +205,113 @@ def _layer_at(name: str, doc: Document, index: Any):
     if not 0 <= i < len(doc.scene.layers):
         raise BridgeError(name, f"layer index {i} out of range")
     return doc.scene.layers[i]
+
+
+# -- rung014: stage pointer/keyboard wiring ------------------------------
+# Drawing tools (rung006 DRAG_TOOLS) run pointer gestures through
+# begin_drag / update_drag / end_drag. begin/update are EDIT-STATE
+# gestures only — no IR mutation, no live preview in v1 — so dispatch's
+# default comparison reports changed=False (no full-surface reload per
+# mousemove); end registers the constructed Shape and places the
+# rung006 PlacedInstance, so the IR bytes change and changed=True.
+#
+# Registration rules (deterministic, no invented state): end_drag's
+# returned symbol_name is the tool name — a PLACEHOLDER, since two
+# drags of one tool must not share a library symbol (the second
+# registration would clobber the first shape's geometry). The shape is
+# registered under the tool name when free, else the first free
+# "<tool>_2", "<tool>_3", ... suffix. The placement lands on the
+# TOPMOST layer (scene.layers is bottom-to-top, so layers[-1]) at the
+# next free depth slot (max(ordered_depths()) + 1, or 0 on an empty
+# layer).
+def _drag_tool(state: EditState, cmd: str) -> str:
+    tool = state.active_tool
+    if tool not in DRAG_TOOLS:
+        raise BridgeError(cmd, f"active tool {tool!r} is not a drawing tool")
+    return tool
+
+
+def _h_tool_drag_begin(doc: Document, args: Dict[str, Any], state: EditState):
+    x = _num("tool_drag_begin", "x", args.get("x"))
+    y = _num("tool_drag_begin", "y", args.get("y"))
+    tool = _drag_tool(state, "tool_drag_begin")
+    if state.drag is not None:
+        raise BridgeError(
+            "tool_drag_begin", "a drag is already in flight (tool_drag_end first)"
+        )
+    state.drag = begin_drag(tool, x, y)
+    return doc, state, False
+
+
+def _h_tool_drag_update(doc: Document, args: Dict[str, Any], state: EditState):
+    x = _num("tool_drag_update", "x", args.get("x"))
+    y = _num("tool_drag_update", "y", args.get("y"))
+    if state.drag is None:
+        raise BridgeError(
+            "tool_drag_update", "no drag in flight (tool_drag_begin first)"
+        )
+    update_drag(state.drag, x, y)
+    return doc, state, False
+
+
+def _register_drag_result(doc, drag: DragState, placed) -> None:
+    """Register end_drag's shape per the rung014 registration rules."""
+    if drag.shape is None:
+        raise BridgeError("tool_drag_end", "drag produced no shape")
+    name = drag.tool
+    suffix = 2
+    while name in doc.scene.library:
+        name = f"{drag.tool}_{suffix}"
+        suffix += 1
+    doc.scene.library[name] = LibrarySymbol(
+        name,
+        Timeline(frame_count=1, keyframes=[Keyframe(index=0, shapes=[drag.shape])]),
+    )
+    placed.symbol_name = name
+    layer = doc.scene.layers[-1]
+    placed.depth = max(layer.ordered_depths()) + 1 if layer.slots else 0
+    layer.place(placed)
+
+
+def _h_tool_drag_end(doc: Document, args: Dict[str, Any], state: EditState):
+    if state.drag is None:
+        raise BridgeError("tool_drag_end", "no drag in flight (tool_drag_begin first)")
+    # optional pointerup coords: one final update before the gesture
+    # closes (shape tools take the last sample; freehand decimation is
+    # rung006's, unchanged)
+    if "x" in args or "y" in args:
+        update_drag(
+            state.drag,
+            _num("tool_drag_end", "x", args.get("x")),
+            _num("tool_drag_end", "y", args.get("y")),
+        )
+    drag = state.drag
+    state.drag = None
+    placed = end_drag(drag)
+    _register_drag_result(doc, drag, placed)
+    return doc, state, True
+
+
+def _h_key_delete(doc: Document, args: Dict[str, Any], state: EditState):
+    # Remove every selected instance from the IR display list; the
+    # deleted ids cannot stay selected. Stale ids (a depth already gone,
+    # e.g. after doc_load kept the EditState) are skipped, never a
+    # crash; the library is untouched (Flash keeps library items).
+    # changed reflects the SELECTION change (it empties), not the IR
+    # delete count — stale ids still changed edit state.
+    changed = bool(state.selected)
+    for li, depth in state.selected:
+        if 0 <= li < len(doc.scene.layers) and depth in doc.scene.layers[li].slots:
+            del doc.scene.layers[li].slots[depth]
+    state.selected = []
+    return doc, state, changed
+
+
+def _h_key_escape(doc: Document, args: Dict[str, Any], state: EditState):
+    # Clear the selection (edit state only); changed iff it was non-empty.
+    changed = bool(state.selected)
+    state.selected = []
+    return doc, state, changed
 
 
 # ----------------------------------------------------------------------
@@ -422,6 +545,11 @@ _HANDLERS: Dict[str, Callable] = {
     "swatch_pick": _h_swatch_pick,
     "doc_save": _h_doc_save,
     "doc_load": _h_doc_load,
+    "tool_drag_begin": _h_tool_drag_begin,
+    "tool_drag_update": _h_tool_drag_update,
+    "tool_drag_end": _h_tool_drag_end,
+    "key_delete": _h_key_delete,
+    "key_escape": _h_key_escape,
 }
 
 

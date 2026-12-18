@@ -573,7 +573,7 @@ else:
 
     # rung011: surface bytes changed (grid repair + #tween-canvas overlay
     # positioning) — recomputed via the docs/E2E_FIXTURE.md recipe.
-    _GOLDEN_SURFACE_SHA = "c731a73216668ab6f057f844c4620eaa8cd888a5bccfe44492f445a16af53898"  # rung012: bridge-client script added to the surface (docs/E2E_FIXTURE.md recipe)
+    _GOLDEN_SURFACE_SHA = "e65493fdedcfbaf7d01afdbfeccb34910374568963f4f1c25b721d0880050642"  # rung014: stage-wiring script joins the surface chrome (docs/E2E_FIXTURE.md recipe)
 
     # ------------------------------------------------------------------
     # (a) saved document JSON — exact bytes

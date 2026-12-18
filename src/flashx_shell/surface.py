@@ -47,7 +47,7 @@ from flashx_shell.selection import selection_payload
 from flashx_shell.timeline import FRAME_WINDOW
 from flashx_shell.tools import TOOLS, options_for
 
-__all__ = ["surface_html"]
+__all__ = ["surface_html", "BRIDGE_CLIENT_JS", "STAGE_WIRING_JS"]
 
 
 def _fmt(v: float) -> str:
@@ -392,6 +392,99 @@ _COMMIT_RULES_JS = (
     "}\n"
 )
 
+# rung014: the stage wiring page script — pointer events on #stage
+# mapped to stage coordinates and sent as bridge commands, plus the
+# Delete/Escape keyboard mapping. The active tool comes from the
+# emitted #tools region (the .tool.active button's data-tool): drawing
+# tools (rectangle/oval/line/pencil/brush) emit tool_drag_begin /
+# tool_drag_update / tool_drag_end [rung006 begin_drag/update_drag/
+# end_drag]; the selection tool emits select_click(x, y, shift) /
+# select_marquee(x0, y0, x1, y1) [rung005] — a selection pointer
+# gesture that never moves CLICK_SLOP (2.0 px, mirroring tools'
+# MIN_SEGMENT_LEN determinism) from its pointerdown is a click,
+# anything longer is a marquee.
+#
+# Guards: outside a WebKit context window.sendCommand is the rung012
+# no-op logger (send() also tolerates it being absent entirely), and a
+# page without #stage installs nothing. The script is BOTH embedded in
+# the surface and injected as a UserScript by app.py (rung012 pattern),
+# so the fxStageWired flag makes a double install a no-op instead of
+# doubled listeners.
+#
+# Proof limit: stage coords are clientX/clientY minus the #stage rect —
+# no scroll or devicePixelRatio compensation in v1.
+STAGE_WIRING_JS = (
+    "(function () {"
+    "  if (window.fxStageWired) { return; }"
+    "  window.fxStageWired = true;"
+    "  var DRAW_TOOLS = { rectangle: true, oval: true, line: true, pencil: true, brush: true };"
+    "  var CLICK_SLOP = 2.0;"
+    "  var dragTool = null;"
+    "  var marquee = null;"
+    "  function send(cmd, args) {"
+    "    if (window.sendCommand) { window.sendCommand(cmd, args); }"
+    "  }"
+    "  function activeTool() {"
+    "    var el = document.querySelector(\"#tools .tool.active\");"
+    "    return el ? el.getAttribute(\"data-tool\") : \"selection\";"
+    "  }"
+    "  function stagePoint(evt) {"
+    "    var rect = document.getElementById(\"stage\").getBoundingClientRect();"
+    "    return { x: evt.clientX - rect.left, y: evt.clientY - rect.top };"
+    "  }"
+    "  function finishGesture(evt) {"
+    "    if (dragTool !== null) {"
+    "      var p = stagePoint(evt);"
+    "      send(\"tool_drag_end\", { x: p.x, y: p.y });"
+    "      dragTool = null;"
+    "      return;"
+    "    }"
+    "    if (marquee !== null) {"
+    "      var q = stagePoint(evt);"
+    "      if (Math.abs(q.x - marquee.x) < CLICK_SLOP"
+    "          && Math.abs(q.y - marquee.y) < CLICK_SLOP) {"
+    "        send(\"select_click\", { x: marquee.x, y: marquee.y, shift: !!(marquee.shift) });"
+    "      } else {"
+    "        send(\"select_marquee\", { x0: marquee.x, y0: marquee.y, x1: q.x, y1: q.y });"
+    "      }"
+    "      marquee = null;"
+    "    }"
+    "  }"
+    "  function wire() {"
+    "    var stage = document.getElementById(\"stage\");"
+    "    if (!stage) { return; }"
+    "    stage.addEventListener(\"pointerdown\", function (evt) {"
+    "      var p = stagePoint(evt);"
+    "      if (DRAW_TOOLS[activeTool()]) {"
+    "        dragTool = activeTool();"
+    "        send(\"tool_drag_begin\", { x: p.x, y: p.y });"
+    "      } else {"
+    "        marquee = { x: p.x, y: p.y, shift: !!(evt.shiftKey) };"
+    "      }"
+    "    });"
+    "    stage.addEventListener(\"pointermove\", function (evt) {"
+    "      if (dragTool === null) { return; }"
+    "      var p = stagePoint(evt);"
+    "      send(\"tool_drag_update\", { x: p.x, y: p.y });"
+    "    });"
+    "    stage.addEventListener(\"pointerup\", finishGesture);"
+    "    stage.addEventListener(\"pointerleave\", finishGesture);"
+    "    document.addEventListener(\"keydown\", function (evt) {"
+    "      if (evt.key === \"Delete\") {"
+    "        send(\"key_delete\", {});"
+    "      } else if (evt.key === \"Escape\") {"
+    "        send(\"key_escape\", {});"
+    "      }"
+    "    });"
+    "  }"
+    "  if (document.readyState === \"loading\") {"
+    "    document.addEventListener(\"DOMContentLoaded\", wire);"
+    "  } else {"
+    "    wire();"
+    "  }"
+    "})();"
+)
+
 
 def _timeline_html(doc: Document) -> str:
     """Emit the timeline region: one row per layer (top of the stack
@@ -672,6 +765,9 @@ def surface_html(doc: Document, selection=None, active_tool: str = "selection") 
     lines.append('<script id="document-io">' + _DOC_IO_JS + "</script>")
     # rung012 — the guarded bridge client (sendCommand -> messageHandlers.flashx)
     lines.append('<script id="bridge-client">' + BRIDGE_CLIENT_JS + "</script>")
+    # rung014: the stage wiring (pointer/keyboard -> bridge commands) —
+    # emitted after the bridge client it sends through.
+    lines.append('<script id="stage-wiring">' + STAGE_WIRING_JS + "</script>")
     lines.append("</div>")
     lines.append("</body>")
     lines.append("</html>")

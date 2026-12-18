@@ -29,7 +29,7 @@ import sys
 
 from flashx_ir import Document
 from flashx_ir.persistence import FormatError, load as _load_document
-from flashx_shell.surface import BRIDGE_CLIENT_JS, surface_html
+from flashx_shell.surface import BRIDGE_CLIENT_JS, STAGE_WIRING_JS, surface_html
 
 try:
     import gi
@@ -129,6 +129,21 @@ def wire_bridge(webview, ctx) -> None:
     manager.add_script(
         WebKit.UserScript(
             BRIDGE_CLIENT_JS,
+            WebKit.UserContentInjectTopFrame,
+            WebKit.UserScriptInjectDocumentStart,
+        ),
+        None,
+    )
+    # rung014: the stage wiring (pointer/keyboard -> tool_drag_* /
+    # select_click / select_marquee / key_delete / key_escape) is
+    # injected alongside the bridge client — the same script is embedded
+    # in the surface itself, and its fxStageWired flag keeps a double
+    # install a no-op (no doubled listeners). No per-command wiring was
+    # needed here: the rung012 handler is command-generic, dispatch
+    # routes every new command by name through the bridge table.
+    manager.add_script(
+        WebKit.UserScript(
+            STAGE_WIRING_JS,
             WebKit.UserContentInjectTopFrame,
             WebKit.UserScriptInjectDocumentStart,
         ),

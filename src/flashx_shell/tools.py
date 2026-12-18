@@ -43,6 +43,7 @@ __all__ = [
     "DEFAULT_STROKE_COLOR",
     "DEFAULT_STROKE_WIDTH",
     "DragState",
+    "DRAG_TOOLS",
     "MIN_SEGMENT_LEN",
     "TOOLS",
     "TRANSPARENT_FILL",
@@ -54,6 +55,9 @@ __all__ = [
 
 # UI_SPEC Tools panel section order.
 TOOLS = ("selection", "rectangle", "oval", "line", "pencil", "brush")
+# rung014: the drawing (drag-gesture) tools — the roster minus the
+# selection tool, which hits-tests instead of constructing shapes.
+DRAG_TOOLS = tuple(t for t in TOOLS if t != "selection")
 
 # Per-tool options row model: (name, kind, default). The Options section
 # swaps content per tool (UI_SPEC tool-selection grammar, item 2).
