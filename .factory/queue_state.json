@@ -181,15 +181,15 @@
       "commit": "aa243d3"
     },
     "rung017": {
-      "status": "IN_PROGRESS",
+      "status": "LANDED",
       "title": "Arc 1.5 dogfood hardening",
       "ticket": ".factory/tickets/rung017.md",
       "receipt": ".factory/receipts/rung017_RECEIPT.md",
       "claimed_by": "flashx-builder",
       "opened": "2026-12-19T01:25:21.381930+00:00",
       "claimed_at": "2026-12-19T18:06:43.338583+00:00",
-      "landed_at": null,
-      "commit": null
+      "landed_at": "2026-12-19T18:34:28.328610+00:00",
+      "commit": "abfaab2cf906"
     }
   },
   "infra_notes": [],
