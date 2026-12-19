@@ -69,3 +69,15 @@ actions — completing Arc 1 (the shell is fully interactive).
 - No gi outside guarded app.py blocks; no native file dialogs.
 - Panel commits route ONLY through public model APIs (rung007 law).
 - No .factory/ queue state or config edits.
+
+## Lane tooling amendment (2026-12-19)
+- Turn budget is 45 (leg exports HFS_BUILDER_MAX_TURNS=45); plan the work
+  to fit — implement panels/save/open/export first, masters LAST.
+- Golden masters are NEVER hand-invented. After the implementation passes
+  its own smoke check, run:
+      /usr/bin/python3 tools/refresh_goldens.py
+  It regenerates _GOLDEN_SURFACE_SHA (test_e2e_golden.py) and the segment
+  constants (test_shell_surface.py) from real post-implementation bytes
+  and refuses loudly if a segment boundary moved. If it refuses, adjust
+  the implementation so the boundary text is stable, then re-run.
+- Never edit queue/.factory state (existing law stands).

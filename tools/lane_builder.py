@@ -320,6 +320,17 @@ def main() -> int:
 
     def executor(task, feedback):
         primed = os.environ.get("HFS_PRIMED_PROPOSAL")
+        if not primed:
+            # Auto-salvage fallback (2026-12-19): the post-tick helper
+            # tools/auto_salvage.py captures failed attempts' debris into
+            # .factory/primed/<rung>.txt so the next tick lands without
+            # operator intervention. The gates still judge every byte;
+            # nothing here skips RED/GREEN/SUITE or apply().
+            auto = repo / ".factory" / "primed" / f"{rung}.txt"
+            if auto.exists():
+                primed = str(auto)
+                print(f"[lane_builder] auto-salvaged proposal: {auto} "
+                      "(gates still judge)", flush=True)
         if primed:
             # Salvage replay: a proposal extracted from a previous
             # generator run (e.g. a containment-breach salvage) is fed
