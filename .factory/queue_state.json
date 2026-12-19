@@ -170,13 +170,13 @@
       "commit": "e337ab1"
     },
     "rung016": {
-      "status": "OPEN",
+      "status": "IN_PROGRESS",
       "title": "live panel commit wiring + Save/Open/Export",
       "ticket": ".factory/tickets/rung016.md",
       "receipt": ".factory/receipts/rung016_RECEIPT.md",
-      "claimed_by": null,
+      "claimed_by": "flashx-builder",
       "opened": "2026-12-18T02:49:25.214689+00:00",
-      "claimed_at": null,
+      "claimed_at": "2026-12-19T02:15:43.196355+00:00",
       "landed_at": null,
       "commit": null
     },
