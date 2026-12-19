@@ -104,7 +104,11 @@ TYPE_BY_PREFIX = {
 # else fails the emit (fail-closed).
 _ACTION_CLASSES = ("page", "api")
 
-_DEFAULT_GLYPH_REPO = "/home/jericho/projects/zion/projects/geometry_os_glyph"
+_REPO_ROOT = Path(__file__).resolve().parents[2]
+# rung017 (item 6, methodology §8 drift): the default toolchain repo
+# resolves RELATIVE TO THIS REPOSITORY (override with the
+# FLASHX_GLYPH_REPO env var) — never an absolute home path.
+_DEFAULT_GLYPH_REPO = _REPO_ROOT / "external" / "geometry_os_glyph"
 
 
 class NamingError(ValueError):
@@ -134,6 +138,13 @@ def _parse_widget_name(name: str) -> Tuple[str, str, str]:
         raise NamingError(
             f"widget name {name!r} violates the naming contract "
             f"prefix__TEXT__action (3 non-empty __-separated segments)"
+        )
+    # rung017 (item 6): the TEXT segment must be ASCII (the compiler
+    # embeds it verbatim into the .rts.png payload — non-ASCII bytes
+    # there are undefined behavior). Explicit, fail-closed.
+    if not parts[1].isascii():
+        raise NamingError(
+            f"widget {name!r}: TEXT segment {parts[1]!r} must be ASCII"
         )
     wtype = TYPE_BY_PREFIX.get(parts[0])
     if wtype is None:
@@ -268,7 +279,9 @@ def compile_rts(spec_path, out_path) -> str:
     Returns the output path. Raises ToolchainError when the binaries
     are absent or any step fails.
     """
-    repo = Path(os.environ.get("FLASHX_GLYPH_REPO", _DEFAULT_GLYPH_REPO))
+    repo = Path(
+        os.environ.get("FLASHX_GLYPH_REPO", str(_DEFAULT_GLYPH_REPO))
+    )
     compiler = repo / "programs" / "pixel_page_compile.py"
     page_glyph = repo / "programs" / "pixel_page.glyph"
     assembler = (

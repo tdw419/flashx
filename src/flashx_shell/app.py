@@ -81,6 +81,13 @@ def build_window(doc: Document | None = None):
         view = WebKit.WebView()
         view.load_html(surface_html(doc), None)
         window.set_child(view)
+        # rung017 (item 1, CRITICAL): the shell must be INTERACTIVE —
+        # build_window never called wire_bridge, so the launched shell
+        # was render-only (no JS<->Python messages, no editing). The
+        # bridge needs the live editor context {doc, EditState}.
+        from flashx_shell import bridge as _bridge
+
+        wire_bridge(view, {"doc": doc, "state": _bridge.EditState()})
         window.present()
         holder["window"] = window
 
@@ -119,7 +126,16 @@ def wire_bridge(webview, ctx) -> None:
     settings.set_javascript_can_access_clipboard(True)
 
     def _on_script_message(manager_, payload):
-        raw = payload.get_str() if hasattr(payload, "get_str") else str(payload)
+        # rung017 (item 2, CRITICAL): JSC Value stringifies via
+        # .to_string() — .get_str() does not exist, so the old fallback
+        # str()'d the Value OBJECT itself -> malformed JSON on every
+        # message. Same runtime attribute probe as before (the bindings
+        # are probe-safe), now with the CORRECT method first.
+        raw = (
+            payload.to_string()
+            if hasattr(payload, "to_string")
+            else str(payload)
+        )
         doc, state = ctx["doc"], ctx["state"]
         doc2, state2, changed, _reply = _bridge.decode_and_dispatch(doc, raw, state)
         ctx["doc"], ctx["state"] = doc2, state2
@@ -130,16 +146,25 @@ def wire_bridge(webview, ctx) -> None:
             )
         return False
 
+    # rung017 (item 2, CRITICAL): the WebKit6 API shapes are —
+    # UserScript.new(source, injected_frames, injection_time,
+    # allow_list, block_list) with WebKit.UserContentInjectedFrames.
+    # TOP_FRAME / WebKit.UserScriptInjectionTime.START (the old
+    # UserContentInjectTopFrame / UserScriptInjectDocumentStart
+    # attributes DO NOT EXIST), and add_script(script) takes exactly
+    # ONE argument. Helper keeps the four wiring scripts uniform.
+    def _user_script(source):
+        return WebKit.UserScript(
+            source,
+            WebKit.UserContentInjectedFrames.TOP_FRAME,
+            WebKit.UserScriptInjectionTime.START,
+            None,  # allow_list: every page
+            None,  # block_list: none
+        )
+
     manager.register_script_message_handler("flashx")
     manager.connect("script-message-received::flashx", _on_script_message)
-    manager.add_script(
-        WebKit.UserScript(
-            BRIDGE_CLIENT_JS,
-            WebKit.UserContentInjectTopFrame,
-            WebKit.UserScriptInjectDocumentStart,
-        ),
-        None,
-    )
+    manager.add_script(_user_script(BRIDGE_CLIENT_JS))
     # rung014: the stage wiring (pointer/keyboard -> tool_drag_* /
     # select_click / select_marquee / key_delete / key_escape) is
     # injected alongside the bridge client — the same script is embedded
@@ -147,38 +172,17 @@ def wire_bridge(webview, ctx) -> None:
     # install a no-op (no doubled listeners). No per-command wiring was
     # needed here: the rung012 handler is command-generic, dispatch
     # routes every new command by name through the bridge table.
-    manager.add_script(
-        WebKit.UserScript(
-            STAGE_WIRING_JS,
-            WebKit.UserContentInjectTopFrame,
-            WebKit.UserScriptInjectDocumentStart,
-        ),
-        None,
-    )
+    manager.add_script(_user_script(STAGE_WIRING_JS))
     # rung015: the timeline wiring (layer/frame ops, playhead scrub, the
     # JS-side playback loop) is injected alongside the stage wiring — the
     # same script is embedded in the surface itself, and its
     # fxTimelineWired flag keeps a double install a no-op.
-    manager.add_script(
-        WebKit.UserScript(
-            TIMELINE_WIRING_JS,
-            WebKit.UserContentInjectTopFrame,
-            WebKit.UserScriptInjectDocumentStart,
-        ),
-        None,
-    )
+    manager.add_script(_user_script(TIMELINE_WIRING_JS))
     # rung016: the panel wiring (props commits, mixer/swatches, well
     # toggle, save/open/export actions) is injected alongside the other
     # wiring — the same script is embedded in the surface itself, and its
     # fxPanelWired flag keeps a double install a no-op.
-    manager.add_script(
-        WebKit.UserScript(
-            PANEL_WIRING_JS,
-            WebKit.UserContentInjectTopFrame,
-            WebKit.UserScriptInjectDocumentStart,
-        ),
-        None,
-    )
+    manager.add_script(_user_script(PANEL_WIRING_JS))
 
 
 def main(argv=None) -> int:

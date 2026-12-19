@@ -481,6 +481,10 @@ STAGE_WIRING_JS = (
     "      })(toolBtns[ti]);"
     "    }"
     "    document.addEventListener(\"keydown\", function (evt) {"
+    "      var tgt = evt.target;"
+    "      var tag = tgt && tgt.tagName ? tgt.tagName.toUpperCase() : \"\";"
+    "      if (tag === \"INPUT\" || tag === \"SELECT\" || tag === \"TEXTAREA\""
+    "          || (tgt && tgt.isContentEditable)) { return; }"
     "      if (evt.key === \"Delete\") {"
     "        send(\"key_delete\", {});"
     "      } else if (evt.key === \"Escape\") {"
@@ -817,6 +821,10 @@ TIMELINE_WIRING_JS = (
     "    tl.addEventListener(\"pointerup\", function () { scrubbing = false; });"
     "    tl.addEventListener(\"pointerleave\", function () { scrubbing = false; });"
     "    document.addEventListener(\"keydown\", function (evt) {"
+    "      var tgt = evt.target;"
+    "      var tag = tgt && tgt.tagName ? tgt.tagName.toUpperCase() : \"\";"
+    "      if (tag === \"INPUT\" || tag === \"SELECT\" || tag === \"TEXTAREA\""
+    "          || (tgt && tgt.isContentEditable)) { return; }"
     "      if (evt.key === \"F5\") {"
     "        evt.preventDefault();"
     "        send(\"tl_insert_frame\", { layer: playheadLayer, frame: playheadFrame() });"
@@ -969,7 +977,15 @@ def surface_html(doc: Document, selection=None, active_tool: str = "selection") 
     )
     lines.append("#panels { grid-column: 3; grid-row: 1 / 4; background: #d9d9d9; }")
     lines.append("#props { grid-column: 2; grid-row: 3; background: #e3e3e3; }")
-    lines.append("#stage-frame { width: 100%; height: 100%; border: 0; }")
+    # rung017 (item 5): #stage-frame is a full-stage iframe that SWALLOWS
+    # stage gestures — pointer events inside an iframe never reach the
+    # parent #stage listener, and outside #tween-canvas's pixel rect
+    # nothing else covered it. The overlay canvases keep their events
+    # (they bubble to #stage); the iframe itself must release them.
+    lines.append(
+        "#stage-frame { width: 100%; height: 100%; border: 0; "
+        "pointer-events: none; }"
+    )
     lines.append(
         "#selection-overlay { position: absolute; top: 0; left: 0; "
         "pointer-events: none; }"

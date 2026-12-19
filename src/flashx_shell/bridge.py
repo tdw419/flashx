@@ -275,6 +275,24 @@ def _register_drag_result(doc, drag: DragState, placed) -> None:
     layer = doc.scene.layers[-1]
     placed.depth = max(layer.ordered_depths()) + 1 if layer.slots else 0
     layer.place(placed)
+    # rung017 (item 3, CRITICAL — dogfood split-brain): the slots entry
+    # alone never renders or exports. fxRenderFrame (the surface tween
+    # payload) and export_pixel_page_spec both read playhead_scrub,
+    # which holds the NEAREST KEYFRAME AT OR BEFORE the playhead.
+    # Registration therefore ALSO appends the placement to the layer's
+    # CURRENT keyframe (index 0; created when the fresh layer timeline
+    # has none) so a drawn instance renders in #stage-frame AND reaches
+    # pixel_page_spec.json / .rts.png. Slots remain the edit identity
+    # (selection / key_delete); the keyframe copy is the render truth.
+    kf0 = next(
+        (k for k in layer.timeline.keyframes if k.index == 0), None
+    )
+    if kf0 is None:
+        layer.timeline.keyframes.append(
+            Keyframe(index=0, placements=[placed])
+        )
+    else:
+        kf0.placements.append(placed)
 
 
 def _h_tool_drag_end(doc: Document, args: Dict[str, Any], state: EditState):
@@ -307,6 +325,12 @@ def _h_key_delete(doc: Document, args: Dict[str, Any], state: EditState):
     for li, depth in state.selected:
         if 0 <= li < len(doc.scene.layers) and depth in doc.scene.layers[li].slots:
             del doc.scene.layers[li].slots[depth]
+            # rung017: a drawn placement now ALSO lives in the layer's
+            # keyframes (the render/export source of truth) — purge the
+            # matching depth there too, or the deleted shape would keep
+            # rendering (and exporting) as a ghost.
+            for k in doc.scene.layers[li].timeline.keyframes:
+                k.placements = [p for p in k.placements if p.depth != depth]
     state.selected = []
     return doc, state, changed
 
