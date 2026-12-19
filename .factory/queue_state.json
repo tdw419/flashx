@@ -179,6 +179,17 @@
       "claimed_at": null,
       "landed_at": null,
       "commit": null
+    },
+    "rung017": {
+      "status": "OPEN",
+      "title": "Arc 1.5 dogfood hardening",
+      "ticket": ".factory/tickets/rung017.md",
+      "receipt": ".factory/receipts/rung017_RECEIPT.md",
+      "claimed_by": null,
+      "opened": "2026-12-19T01:25:21.381930+00:00",
+      "claimed_at": null,
+      "landed_at": null,
+      "commit": null
     }
   },
   "infra_notes": [],

@@ -19,6 +19,23 @@ actions — completing Arc 1 (the shell is fully interactive).
 
 ## Deliverables
 
+### Amendment (2026-12-19, semantic-review relay — items #4 and #6 folded in)
+
+- Tool button wiring: STAGE_WIRING_JS reads `#tools .tool.active` but no
+  click listeners exist on `#tools button.tool` — attach them so tool
+  buttons emit `tool_select` (switching off selection must be possible
+  from the live UI).
+- Properties selection wiring: surface_html hardcodes
+  `fields_for(None, doc)` (surface.py:963) even when selection is
+  non-empty — when EditState.selected is non-empty, Properties must
+  switch to `fields_for(PlacedInstance, doc)` for the selected instance.
+- `fields_for(PlacedInstance, doc)` gains a `name` field (the
+  PlacedInstance.name from rung013) so prefix__TEXT__action widgets can
+  be authored from the shell UI.
+
+### Original deliverables
+
+
 - `src/flashx_shell/surface.py`: Properties + Mixer/Swatches client
   script — field edits emit prop_commit(field, value, key); mixer
   RGB/alpha sliders and hex emit mixer_set_rgb / mixer_set_alpha;

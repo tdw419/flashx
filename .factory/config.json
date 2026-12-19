@@ -7,7 +7,8 @@
   "builder": {
     "adapter": "shell",
     "cmd": "/usr/bin/python3 tools/lane_builder.py --repo {repo} --prompt {prompt} --run-dir {run_dir}",
-    "timeout_s": 7200
+    "timeout_s": 7200,
+    "cold_retry_on_demoted_landed": false
   },
   "verify": {
     "cmd": "pytest -q",
