@@ -47,7 +47,7 @@ from flashx_shell.selection import selection_payload
 from flashx_shell.timeline import FRAME_WINDOW
 from flashx_shell.tools import TOOLS, options_for
 
-__all__ = ["surface_html", "BRIDGE_CLIENT_JS", "STAGE_WIRING_JS"]
+__all__ = ["surface_html", "BRIDGE_CLIENT_JS", "STAGE_WIRING_JS", "TIMELINE_WIRING_JS"]
 
 
 def _fmt(v: float) -> str:
@@ -485,17 +485,245 @@ STAGE_WIRING_JS = (
     "})();"
 )
 
+# rung015: the timeline wiring page script — click handlers on the
+# timeline region mapped to the rung012 tl_* bridge commands, and the
+# JS-side playback loop. Mapping (no new bridge commands, no EditState
+# fields — the rung012 handlers are used verbatim):
+#   - eye cell click      -> tl_set_visible {layer, visible}   (toggle)
+#   - lock cell click     -> tl_set_locked {layer, locked}     (toggle)
+#   - del cell click      -> tl_delete_layer {layer}
+#   - add-layer button    -> tl_add_layer {} (the server default-names)
+#   - layer-name dblclick -> inline <input>; Enter/focus-out commits
+#     tl_rename_layer {layer, name}, Escape cancels (rung009 commit
+#     semantics: an unchanged/empty text never commits)
+#   - frame-cell pointerdown (or playhead pointerdown) -> the playhead
+#     click: tl_scrub {frame} at the cell's 1-based frame and the row
+#     becomes the CURRENT layer; pointermove over cells while held is
+#     the drag: tl_scrub for every hovered frame (the frame cells of
+#     the layer rows ARE the playhead track — Flash MX timeline click/
+#     drag semantics). The last clicked row's layer is the playhead
+#     layer the F5/F6/F7 keyboard ops target (timeline.py defers the
+#     key wiring to "a later rung" — this one).
+#   - F5 / F6 / F7 -> tl_insert_frame / tl_insert_keyframe /
+#     tl_insert_blank_keyframe {layer, frame} at the playhead layer
+#     and playhead frame (keydown preventDefault: F5 is browser reload).
+#   - play button starts the JS-SIDE playback loop; the SERVER STAYS
+#     LOOP-FREE: a setInterval timer sends tl_scrub {frame} for frame =
+#     1..data-duration (the max layer frame_count, emitted on
+#     #timeline-bar), looping back to 1; the stop button (and any
+#     re-Play) clears the timer.
+#
+# Guards: the send() gate requires the rung012 webkit bridge to be
+# present (window.webkit.messageHandlers.flashx plus sendCommand), the
+# wiring installs only when #timeline exists, and the fxTimelineWired
+# flag makes a double install (the script is BOTH embedded in the
+# surface and injected as a UserScript by app.py, rung014 pattern) a
+# no-op instead of doubled listeners.
+#
+# Proof limit: the playback cadence is a fixed wall-clock setInterval
+# (250 ms), NOT the document frame rate — deterministic cadence is not
+# a goal of this rung (a JS timer cannot be deterministic). The loop
+# only ever sends tl_scrub, which is a rung012 QUERY: it validates the
+# frame through the rung007 public API and mutates nothing, so a full
+# playback sweep leaves the Document bytes unchanged.
+TIMELINE_WIRING_JS = (
+    "(function () {"
+    "  if (window.fxTimelineWired) { return; }"
+    "  window.fxTimelineWired = true;"
+    "  var playTimer = null;"
+    "  var playFrame = 0;"
+    "  var scrubbing = false;"
+    "  var playheadLayer = 0;"
+    "  function send(cmd, args) {"
+    "    if (window.webkit && window.webkit.messageHandlers"
+    "        && window.webkit.messageHandlers.flashx && window.sendCommand) {"
+    "      window.sendCommand(cmd, args);"
+    "    }"
+    "  }"
+    "  function layerIndexOf(row) {"
+    "    var idx = row.getAttribute(\"data-layer-index\");"
+    "    return idx === null ? null : parseInt(idx, 10);"
+    "  }"
+    "  function docDuration() {"
+    "    var bar = document.getElementById(\"timeline-bar\");"
+    "    var n = bar ? parseInt(bar.getAttribute(\"data-duration\"), 10) : 0;"
+    "    return isNaN(n) ? 0 : n;"
+    "  }"
+    "  function playheadFrame() {"
+    "    var ph = document.getElementById(\"playhead\");"
+    "    var n = ph ? parseInt(ph.getAttribute(\"data-frame\"), 10) : 1;"
+    "    return isNaN(n) || n < 1 ? 1 : n;"
+    "  }"
+    "  function setPlayhead(frame) {"
+    "    var ph = document.getElementById(\"playhead\");"
+    "    if (ph) { ph.setAttribute(\"data-frame\", String(frame)); }"
+    "  }"
+    "  function scrub(frame) {"
+    "    setPlayhead(frame);"
+    "    send(\"tl_scrub\", { frame: frame });"
+    "  }"
+    "  function stopPlayback() {"
+    "    if (playTimer !== null) { clearInterval(playTimer); playTimer = null; }"
+    "    playFrame = 0;"
+    "  }"
+    "  function startPlayback() {"
+    "    stopPlayback();"
+    "    var n = docDuration();"
+    "    if (n < 1) { return; }"
+    "    playFrame = 0;"
+    "    playTimer = setInterval(function () {"
+    "      playFrame = playFrame + 1;"
+    "      if (playFrame > n) { playFrame = 1; }"
+    "      scrub(playFrame);"
+    "    }, 250);"
+    "  }"
+    "  function frameCell(target) {"
+    "    var cell = target && target.closest ? target.closest(\".cell\") : null;"
+    "    if (!cell || !cell.hasAttribute(\"data-frame\")) { return null; }"
+    "    var tl = document.getElementById(\"timeline\");"
+    "    if (!tl || !tl.contains(cell)) { return null; }"
+    "    return cell;"
+    "  }"
+    "  function beginRename(nameEl) {"
+    "    if (nameEl.querySelector(\"input\")) { return; }"
+    "    var row = nameEl.closest(\".layer-row\");"
+    "    if (!row) { return; }"
+    "    var idx = layerIndexOf(row);"
+    "    if (idx === null) { return; }"
+    "    var current = nameEl.textContent;"
+    "    var input = document.createElement(\"input\");"
+    "    input.setAttribute(\"value\", current);"
+    "    var done = false;"
+    "    function finish(value) {"
+    "      if (done) { return; }"
+    "      done = true;"
+    "      nameEl.textContent = value !== null ? value : current;"
+    "      if (value !== null) { send(\"tl_rename_layer\", { layer: idx, name: value }); }"
+    "    }"
+    "    input.addEventListener(\"keydown\", function (evt) {"
+    "      if (evt.key === \"Enter\") { evt.preventDefault(); finish(input.value !== \"\" ? input.value : null); }"
+    "      else if (evt.key === \"Escape\") { evt.preventDefault(); finish(null); }"
+    "    });"
+    "    input.addEventListener(\"blur\", function () {"
+    "      finish(input.value !== \"\" && input.value !== current ? input.value : null);"
+    "    });"
+    "    nameEl.textContent = \"\";"
+    "    nameEl.appendChild(input);"
+    "    input.focus();"
+    "  }"
+    "  function wire() {"
+    "    var tl = document.getElementById(\"timeline\");"
+    "    if (!tl) { return; }"
+    "    tl.addEventListener(\"click\", function (evt) {"
+    "      var t = evt.target;"
+    "      var eye = t.closest ? t.closest(\".layer-eye\") : null;"
+    "      if (eye) {"
+    "        var row = eye.closest(\".layer-row\");"
+    "        var idx = row ? layerIndexOf(row) : null;"
+    "        if (idx !== null) {"
+    "          send(\"tl_set_visible\", { layer: idx, visible: eye.getAttribute(\"data-visible\") === \"off\" });"
+    "        }"
+    "        return;"
+    "      }"
+    "      var lock = t.closest ? t.closest(\".layer-lock\") : null;"
+    "      if (lock) {"
+    "        var row2 = lock.closest(\".layer-row\");"
+    "        var idx2 = row2 ? layerIndexOf(row2) : null;"
+    "        if (idx2 !== null) {"
+    "          send(\"tl_set_locked\", { layer: idx2, locked: lock.getAttribute(\"data-locked\") === \"off\" });"
+    "        }"
+    "        return;"
+    "      }"
+    "      var del = t.closest ? t.closest(\".layer-del\") : null;"
+    "      if (del) {"
+    "        var row3 = del.closest(\".layer-row\");"
+    "        var idx3 = row3 ? layerIndexOf(row3) : null;"
+    "        if (idx3 !== null) { send(\"tl_delete_layer\", { layer: idx3 }); }"
+    "        return;"
+    "      }"
+    "    });"
+    "    tl.addEventListener(\"dblclick\", function (evt) {"
+    "      var nameEl = evt.target.closest ? evt.target.closest(\".layer-name\") : null;"
+    "      if (nameEl) { beginRename(nameEl); }"
+    "    });"
+    "    tl.addEventListener(\"pointerdown\", function (evt) {"
+    "      var cell = frameCell(evt.target);"
+    "      if (cell) {"
+    "        var row4 = cell.closest(\".layer-row\");"
+    "        var idx4 = row4 ? layerIndexOf(row4) : null;"
+    "        if (idx4 !== null) {"
+    "          scrubbing = true;"
+    "          playheadLayer = idx4;"
+    "          scrub(parseInt(cell.getAttribute(\"data-frame\"), 10));"
+    "        }"
+    "        return;"
+    "      }"
+    "      if (evt.target && evt.target.id === \"playhead\") {"
+    "        scrubbing = true;"
+    "        scrub(playheadFrame());"
+    "      }"
+    "    });"
+    "    tl.addEventListener(\"pointermove\", function (evt) {"
+    "      if (!scrubbing) { return; }"
+    "      var cell2 = frameCell(evt.target);"
+    "      if (cell2) { scrub(parseInt(cell2.getAttribute(\"data-frame\"), 10)); }"
+    "    });"
+    "    tl.addEventListener(\"pointerup\", function () { scrubbing = false; });"
+    "    tl.addEventListener(\"pointerleave\", function () { scrubbing = false; });"
+    "    document.addEventListener(\"keydown\", function (evt) {"
+    "      if (evt.key === \"F5\") {"
+    "        evt.preventDefault();"
+    "        send(\"tl_insert_frame\", { layer: playheadLayer, frame: playheadFrame() });"
+    "      } else if (evt.key === \"F6\") {"
+    "        evt.preventDefault();"
+    "        send(\"tl_insert_keyframe\", { layer: playheadLayer, frame: playheadFrame() });"
+    "      } else if (evt.key === \"F7\") {"
+    "        evt.preventDefault();"
+    "        send(\"tl_insert_blank_keyframe\", { layer: playheadLayer, frame: playheadFrame() });"
+    "      }"
+    "    });"
+    "    var play = document.getElementById(\"play-doc\");"
+    "    if (play) { play.addEventListener(\"click\", startPlayback); }"
+    "    var stop = document.getElementById(\"stop-doc\");"
+    "    if (stop) { stop.addEventListener(\"click\", stopPlayback); }"
+    "    var add = document.getElementById(\"tl-add-layer\");"
+    "    if (add) { add.addEventListener(\"click\", function () { send(\"tl_add_layer\", {}); }); }"
+    "  }"
+    "  if (document.readyState === \"loading\") {"
+    "    document.addEventListener(\"DOMContentLoaded\", wire);"
+    "  } else {"
+    "    wire();"
+    "  }"
+    "})();"
+)
+
 
 def _timeline_html(doc: Document) -> str:
-    """Emit the timeline region: one row per layer (top of the stack
-    first), each with name, eye and lock gate cells and the first
+    """Emit the timeline region: the rung015 timeline bar (play/stop
+    playback controls, the add-layer button, and the document duration
+    the client playback loop scrubs 1..N), then one row per layer (top
+    of the stack first) with name, eye and lock gate cells and a per-row
+    delete gate, each row carrying data-layer-index (the bottom-to-top
+    scene index the client sends in the tl_* layer args) and the first
     FRAME_WINDOW frame cells (keyframes marked, blank keyframes marked,
     frames beyond the layer duration marked out), plus the playhead at
     frame 1. Byte-deterministic."""
     lines: list = []
     lines.append('<div id="timeline">')
-    for layer in reversed(doc.scene.layers):
-        lines.append('<div class="layer-row" data-layer="' + layer.name + '">')
+    duration = max(
+        (layer.timeline.frame_count for layer in doc.scene.layers), default=0
+    )
+    lines.append('<div id="timeline-bar" data-duration="' + str(duration) + '">')
+    lines.append('<button id="play-doc">play</button>')
+    lines.append('<button id="stop-doc">stop</button>')
+    lines.append('<button id="tl-add-layer">add layer</button>')
+    lines.append("</div>")
+    for idx in reversed(range(len(doc.scene.layers))):
+        layer = doc.scene.layers[idx]
+        lines.append(
+            '<div class="layer-row" data-layer="' + layer.name
+            + '" data-layer-index="' + str(idx) + '">'
+        )
         lines.append('<span class="layer-name">' + layer.name + "</span>")
         lines.append(
             '<span class="layer-eye" data-visible="'
@@ -507,6 +735,7 @@ def _timeline_html(doc: Document) -> str:
             + ("on" if layer.locked else "off")
             + '">lock</span>'
         )
+        lines.append('<span class="layer-del">del</span>')
         tl = layer.timeline
         kf_by_index = {k.index: k for k in tl.keyframes}
         # rung008: tween span cells — the arrowed band between keyframes.
@@ -768,6 +997,10 @@ def surface_html(doc: Document, selection=None, active_tool: str = "selection") 
     # rung014: the stage wiring (pointer/keyboard -> bridge commands) —
     # emitted after the bridge client it sends through.
     lines.append('<script id="stage-wiring">' + STAGE_WIRING_JS + "</script>")
+    # rung015: the timeline wiring (layer/frame ops, playhead scrub, the
+    # JS-side playback loop) — emitted after the stage wiring it sits
+    # beside, through the same guarded bridge client.
+    lines.append('<script id="timeline-wiring">' + TIMELINE_WIRING_JS + "</script>")
     lines.append("</div>")
     lines.append("</body>")
     lines.append("</html>")

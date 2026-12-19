@@ -1,10 +1,472 @@
-import importlib.util as _ilu
-_pkgs = ['flashx_shell']
-_missing = [p for p in _pkgs if _ilu.find_spec(p) is None]
-if _missing:
-    def test_red_leg():
-        assert False, f'auto-RED leg: packages absent on HEAD: {_missing}'
+"""rung015 — timeline wiring: headless dispatch tests + client-script pins.
+
+The rung012 bridge ALREADY SHIPPED the tl_* handlers; this rung is WIRING
+ONLY. Covers:
+
+- layer op sequences through the bridge dispatch path (rung007 semantics:
+  default Flash numbering, delete refusal, gate flags, same-value writes
+  are NOT changes);
+- frame ops through the bridge dispatch path (F5 extends duration
+  idempotently, F6 copies previous content, F7 blanks; keyframe beyond
+  duration is refused);
+- tl_scrub EXACTLY as rung012 shipped it: a QUERY — validates the frame
+  through the rung007 public API (timeline.playhead_scrub), always
+  returns changed=False (no surface reload), never mutates the Document;
+- the JS-side playback loop: the server stays loop-free (the dispatch
+  table gains NO playback commands), the loop is a setInterval sending
+  tl_scrub over 1..#timeline-bar's data-duration, and a full playback
+  sweep leaves the Document bytes unchanged;
+- the guarded timeline client script (TIMELINE_WIRING_JS): embedded in
+  the emitted surface after the stage wiring, injected by app.py
+  alongside it (rung014 pattern), guarded on webkit presence and a
+  double-install flag, and the emitted timeline bar / layer-row
+  attributes the client reads.
+
+RED-LEG IDIOM (binding): the file imports the wiring module (surface)
+behind a find_spec guard, and every rung015 test gates on the wiring
+being present via runtime attribute access — on the pre-implementation
+HEAD the file IMPORTS cleanly and exactly these new tests FAIL (rc=1
+shape, zero collection errors), never rc=2. rung015-only names
+(TIMELINE_WIRING_JS, the emitted bar/rows) are RUNTIME attribute
+accesses, never import statements.
+
+No test-suppression calls anywhere (no skip markers, no skip calls):
+environment-dependent behavior (the gi bindings) is a two-branch
+conditional with real assertions in each branch.
+"""
+
+import importlib.util
+import inspect
+import json
+
+import pytest
+
+HAS_SURFACE = importlib.util.find_spec("flashx_shell.surface") is not None
+
+if not HAS_SURFACE:
+
+    def test_timeline_wiring_red_leg():
+        _require_wiring()
+        assert False, "flashx_shell.surface not importable (RED leg)"
+
 else:
-    _sources = ['"""rung010 — end-to-end golden masters for the full pipeline.\n\nFor the FIXED rich fixture (docs/E2E_FIXTURE.md), the exact output bytes\nof every pipeline stage are PINNED LITERALS — computed once against the\nimplemented emitters, never generated at test time:\n  (a) the saved document JSON  (flashx_ir.persistence canonical bytes)\n  (b) the SVG export           (flashx_ir.export_svg)\n  (c) the canvas bundle        (flashx_ir.export_bundle)\n  (d) the editor surface       (flashx_shell.surface; pinned by sha256\n      of the exact bytes plus containment proofs — the surface embeds\n      (a) and (c) verbatim, and those are pinned in full above).\n\nRED-first: on the unpatched tree the RED leg fires (pytest rc=1).\n"""\n\nimport hashlib\nimport importlib.util\n\nimport pytest\n\nHAS_P = importlib.util.find_spec("flashx_ir.persistence") is not None\n\nif not HAS_P:\n\n    def test_e2e_red_leg():\n        assert False, "flashx_ir.persistence not implemented yet (RED leg)"\n\nelse:\n\n    from flashx_ir import (\n        Color,\n        Document,\n        Keyframe,\n        Layer,\n        LibrarySymbol,\n        PlacedInstance,\n        QuadraticEdge,\n        Scene,\n        Shape,\n        Timeline,\n        TransformMatrix,\n        TweenSpan,\n    )\n    from flashx_ir.export_bundle import export_bundle\n    from flashx_ir.export_svg import export_svg\n    from flashx_ir.persistence import canonical_text, load, save\n    from flashx_shell.surface import surface_html\n\n    def _rich_doc():\n        """The fixed rich fixture: multi-layer, shapes, nested symbols, tweens.\n\n        NAMED FIXTURE: this is the milestone document docs/E2E_FIXTURE.md\n        pins -- every golden master below was computed from this exact\n        document. Library "gem" places "dot" (symbol-in-symbol nesting); the\n        root scene places "gem" and "spark"; layer bg carries a motion tween\n        with ease_in, layer fx a shape span with ease_out ending on a blank\n        keyframe.\n        """\n        spark = Shape(\n            fill=Color(255, 224, 64),\n            outline=[\n                QuadraticEdge(control=(8.0, 0.0), end=(0.0, 8.0)),\n                QuadraticEdge(control=(-8.0, 0.0), end=(-8.0, 0.0)),\n                QuadraticEdge(control=(0.0, -8.0), end=(8.0, 0.0)),\n            ],\n            stroke_width=1.5,\n            stroke_color=Color(64, 32, 0),\n        )\n        dot = Shape(\n            fill=Color(255, 0, 0, 200),\n            outline=[\n                QuadraticEdge(control=(4.0, 0.0), end=(0.0, 4.0)),\n                QuadraticEdge(control=(-4.0, 0.0), end=(-4.0, 0.0)),\n                QuadraticEdge(control=(0.0, -4.0), end=(4.0, 0.0)),\n            ],\n        )\n        gem = Shape(\n            fill=Color(0, 128, 255, 180),\n            outline=[\n                QuadraticEdge(control=(30.0, 0.0), end=(0.0, 30.0)),\n                QuadraticEdge(control=(-30.0, 0.0), end=(-30.0, 0.0)),\n                QuadraticEdge(control=(0.0, -30.0), end=(30.0, 0.0)),\n            ],\n        )\n        library = {\n            "spark": LibrarySymbol(\n                "spark", Timeline(frame_count=1, keyframes=[Keyframe(index=0, shapes=[spark])])\n            ),\n            "dot": LibrarySymbol(\n                "dot", Timeline(frame_count=1, keyframes=[Keyframe(index=0, shapes=[dot])])\n            ),\n            "gem": LibrarySymbol(\n                "gem",\n                Timeline(\n                    frame_count=1,\n                    keyframes=[\n                        Keyframe(\n                            index=0,\n                            shapes=[gem],\n                            placements=[\n                                PlacedInstance(\n                                    "dot", TransformMatrix(0.5, 0, 0, 0.5, 12, -12),\n                                    depth=1, alpha=220.0,\n                                ),\n                                PlacedInstance(\n                                    "dot", TransformMatrix(0.5, 0, 0, 0.5, -12, 12),\n                                    depth=2, alpha=160.0,\n                                ),\n                            ],\n                        )\n                    ],\n                ),\n            ),\n        }\n        bg = Layer(\n            "bg",\n            timeline=Timeline(\n                frame_count=10,\n                keyframes=[\n                    Keyframe(index=0, placements=[PlacedInstance("gem", TransformMatrix(1, 0, 0, 1, 80, 60), depth=1)]),\n                    Keyframe(index=5, placements=[PlacedInstance("gem", TransformMatrix(1.5, 0, 0, 1.5, 180, 100), depth=1, alpha=128.0)]),\n                ],\n                spans=[TweenSpan("motion", 0, 5, easing="ease_in")],\n            ),\n        )\n        bg.place(PlacedInstance("gem", TransformMatrix(1, 0, 0, 1, 80, 60), depth=1))\n        fx = Layer(\n            "fx",\n            timeline=Timeline(\n                frame_count=10,\n                keyframes=[\n                    Keyframe(index=2, placements=[PlacedInstance("spark", TransformMatrix(2, 0, 0, 2, 240, 180), depth=1, alpha=200.0)]),\n                    Keyframe(index=8, blank=True),\n                ],\n                spans=[TweenSpan("shape", 2, 8, easing="ease_out")],\n            ),\n        )\n        fx.place(PlacedInstance("spark", TransformMatrix(2, 0, 0, 2, 240, 180), depth=1, alpha=200.0))\n        return Document(\n            stage_width=320,\n            stage_height=240,\n            frame_rate=24,\n            background_color=Color(16, 32, 64),\n            scene=Scene(library=library, layers=[bg, fx]),\n        )\n    _GOLDEN_JSON = (\n    \'{\\n\'\n    \'  "document": {\\n\'\n    \'    "background_color": {\\n\'\n    \'      "a": 255,\\n\'\n    \'      "b": 64,\\n\'\n    \'      "g": 32,\\n\'\n    \'      "r": 16\\n\'\n    \'    },\\n\'\n    \'    "frame_rate": 24,\\n\'\n    \'    "scene": {\\n\'\n    \'      "layers": [\\n\'\n    \'        {\\n\'\n    \'          "locked": false,\\n\'\n    \'          "name": "bg",\\n\'\n    \'          "slots": {\\n\'\n    \'            "1": {\\n\'\n    \'              "alpha": 255.0,\\n\'\n    \'              "depth": 1,\\n\'\n    \'              "symbol_name": "gem",\\n\'\n    \'              "transform": {\\n\'\n    \'                "a": 1.0,\\n\'\n    \'                "b": 0.0,\\n\'\n    \'                "c": 0.0,\\n\'\n    \'                "d": 1.0,\\n\'\n    \'                "tx": 80.0,\\n\'\n    \'                "ty": 60.0\\n\'\n    \'              }\\n\'\n    \'            }\\n\'\n    \'          },\\n\'\n    \'          "timeline": {\\n\'\n    \'            "frame_count": 10,\\n\'\n    \'            "keyframes": [\\n\'\n    \'              {\\n\'\n    \'                "blank": false,\\n\'\n    \'                "index": 0,\\n\'\n    \'                "placements": [\\n\'\n    \'                  {\\n\'\n    \'                    "alpha": 255.0,\\n\'\n    \'                    "depth": 1,\\n\'\n    \'                    "symbol_name": "gem",\\n\'\n    \'                    "transform": {\\n\'\n    \'                      "a": 1.0,\\n\'\n    \'                      "b": 0.0,\\n\'\n    \'                      "c": 0.0,\\n\'\n    \'                      "d": 1.0,\\n\'\n    \'                      "tx": 80.0,\\n\'\n    \'                      "ty": 60.0\\n\'\n    \'                    }\\n\'\n    \'                  }\\n\'\n    \'                ],\\n\'\n    \'                "shapes": []\\n\'\n    \'              },\\n\'\n    \'              {\\n\'\n    \'                "blank": false,\\n\'\n    \'                "index": 5,\\n\'\n    \'                "placements": [\\n\'\n    \'                  {\\n\'\n    \'                    "alpha": 128.0,\\n\'\n    \'                    "depth": 1,\\n\'\n    \'                    "symbol_name": "gem",\\n\'\n    \'                    "transform": {\\n\'\n    \'                      "a": 1.5,\\n\'\n    \'                      "b": 0.0,\\n\'\n    \'                      "c": 0.0,\\n\'\n    \'                      "d": 1.5,\\n\'\n    \'                      "tx": 180.0,\\n\'\n    \'                      "ty": 100.0\\n\'\n    \'                    }\\n\'\n    \'                  }\\n\'\n    \'                ],\\n\'\n    \'                "shapes": []\\n\'\n    \'              }\\n\'\n    \'            ],\\n\'\n    \'            "spans": [\\n\'\n    \'              {\\n\'\n    \'                "easing": "ease_in",\\n\'\n    \'                "end_index": 5,\\n\'\n    \'                "kind": "motion",\\n\'\n    \'                "start_index": 0\\n\'\n    \'              }\\n\'\n    \'            ]\\n\'\n    \'          },\\n\'\n    \'          "visible": true\\n\'\n    \'        },\\n\'\n    \'        {\\n\'\n    \'          "locked": false,\\n\'\n    \'          "name": "fx",\\n\'\n    \'          "slots": {\\n\'\n    \'            "1": {\\n\'\n    \'              "alpha": 200.0,\\n\'\n    \'              "depth": 1,\\n\'\n    \'              "symbol_name": "spark",\\n\'\n    \'              "transform": {\\n\'\n    \'                "a": 2.0,\\n\'\n    \'                "b": 0.0,\\n\'\n    \'                "c": 0.0,\\n\'\n    \'                "d": 2.0,\\n\'\n    \'                "tx": 240.0,\\n\'\n    \'                "ty": 180.0\\n\'\n    \'              }\\n\'\n    \'            }\\n\'\n    \'          },\\n\'\n    \'          "timeline": {\\n\'\n    \'            "frame_count": 10,\\n\'\n    \'            "keyframes": [\\n\'\n    \'              {\\n\'\n    \'                "blank": false,\\n\'\n    \'                "index": 2,\\n\'\n    \'                "placements": [\\n\'\n    \'                  {\\n\'\n    \'                    "alpha": 200.0,\\n\'\n    \'                    "depth": 1,\\n\'\n    \'                    "symbol_name": "spark",\\n\'\n    \'                    "transform": {\\n\'\n    \'                      "a": 2.0,\\n\'\n    \'                      "b": 0.0,\\n\'\n    \'                      "c": 0.0,\\n\'\n    \'                      "d": 2.0,\\n\'\n    \'                      "tx": 240.0,\\n\'\n    \'                      "ty": 180.0\\n\'\n    \'                    }\\n\'\n    \'                  }\\n\'\n    \'                ],\\n\'\n    \'                "shapes": []\\n\'\n    \'              },\\n\'\n    \'              {\\n\'\n    \'                "blank": true,\\n\'\n    \'                "index": 8,\\n\'\n    \'                "placements": [],\\n\'\n    \'                "shapes": []\\n\'\n    \'              }\\n\'\n    \'            ],\\n\'\n    \'            "spans": [\\n\'\n    \'              {\\n\'\n    \'                "easing": "ease_out",\\n\'\n    \'                "end_index": 8,\\n\'\n    \'                "kind": "shape",\\n\'\n    \'                "start_index": 2\\n\'\n    \'              }\\n\'\n    \'            ]\\n\'\n    \'          },\\n\'\n    \'          "visible": true\\n\'\n    \'        }\\n\'\n    \'      ],\\n\'\n    \'      "library": {\\n\'\n    \'        "dot": {\\n\'\n    \'          "name": "dot",\\n\'\n    \'          "timeline": {\\n\'\n    \'            "frame_count": 1,\\n\'\n    \'            "keyframes": [\\n\'\n    \'              {\\n\'\n    \'                "blank": false,\\n\'\n    \'                "index": 0,\\n\'\n    \'                "placements": [],\\n\'\n    \'                "shapes": [\\n\'\n    \'                  {\\n\'\n    \'                    "fill": {\\n\'\n    \'                      "a": 200,\\n\'\n    \'                      "b": 0,\\n\'\n    \'                      "g": 0,\\n\'\n    \'                      "r": 255\\n\'\n    \'                    },\\n\'\n    \'                    "outline": [\\n\'\n    \'                      {\\n\'\n    \'                        "control": {\\n\'\n    \'                          "x": 4.0,\\n\'\n    \'                          "y": 0.0\\n\'\n    \'                        },\\n\'\n    \'                        "end": {\\n\'\n    \'                          "x": 0.0,\\n\'\n    \'                          "y": 4.0\\n\'\n    \'                        }\\n\'\n    \'                      },\\n\'\n    \'                      {\\n\'\n    \'                        "control": {\\n\'\n    \'                          "x": -4.0,\\n\'\n    \'                          "y": 0.0\\n\'\n    \'                        },\\n\'\n    \'                        "end": {\\n\'\n    \'                          "x": -4.0,\\n\'\n    \'                          "y": 0.0\\n\'\n    \'                        }\\n\'\n    \'                      },\\n\'\n    \'                      {\\n\'\n    \'                        "control": {\\n\'\n    \'                          "x": 0.0,\\n\'\n    \'                          "y": -4.0\\n\'\n    \'                        },\\n\'\n    \'                        "end": {\\n\'\n    \'                          "x": 4.0,\\n\'\n    \'                          "y": 0.0\\n\'\n    \'                        }\\n\'\n    \'                      }\\n\'\n    \'                    ]\\n\'\n    \'                  }\\n\'\n    \'                ]\\n\'\n    \'              }\\n\'\n    \'            ],\\n\'\n    \'            "spans": []\\n\'\n    \'          }\\n\'\n    \'        },\\n\'\n    \'        "gem": {\\n\'\n    \'          "name": "gem",\\n\'\n    \'          "timeline": {\\n\'\n    \'            "frame_count": 1,\\n\'\n    \'            "keyframes": [\\n\'\n    \'              {\\n\'\n    \'                "blank": false,\\n\'\n    \'                "index": 0,\\n\'\n    \'                "placements": [\\n\'\n    \'                  {\\n\'\n    \'                    "alpha": 220.0,\\n\'\n    \'                    "depth": 1,\\n\'\n    \'                    "symbol_name": "dot",\\n\'\n    \'                    "transform": {\\n\'\n    \'                      "a": 0.5,\\n\'\n    \'                      "b": 0.0,\\n\'\n    \'                      "c": 0.0,\\n\'\n    \'                      "d": 0.5,\\n\'\n    \'                      "tx": 12.0,\\n\'\n    \'                      "ty": -12.0\\n\'\n    \'                    }\\n\'\n    \'                  },\\n\'\n    \'                  {\\n\'\n    \'                    "alpha": 160.0,\\n\'\n    \'                    "depth": 2,\\n\'\n    \'                    "symbol_name": "dot",\\n\'\n    \'                    "transform": {\\n\'\n    \'                      "a": 0.5,\\n\'\n    \'                      "b": 0.0,\\n\'\n    \'                      "c": 0.0,\\n\'\n    \'                      "d": 0.5,\\n\'\n    \'                      "tx": -12.0,\\n\'\n    \'                      "ty": 12.0\\n\'\n    \'                    }\\n\'\n    \'                  }\\n\'\n    \'                ],\\n\'\n    \'                "shapes": [\\n\'\n    \'                  {\\n\'\n    \'                    "fill": {\\n\'\n    \'                      "a": 180,\\n\'\n    \'                      "b": 255,\\n\'\n    \'                      "g": 128,\\n\'\n    \'                      "r": 0\\n\'\n    \'                    },\\n\'\n    \'                    "outline": [\\n\'\n    \'                      {\\n\'\n    \'                        "control": {\\n\'\n    \'                          "x": 30.0,\\n\'\n    \'                          "y": 0.0\\n\'\n    \'                        },\\n\'\n    \'                        "end": {\\n\'\n    \'                          "x": 0.0,\\n\'\n    \'                          "y": 30.0\\n\'\n    \'                        }\\n\'\n    \'                      },\\n\'\n    \'                      {\\n\'\n    \'                        "control": {\\n\'\n    \'                          "x": -30.0,\\n\'\n    \'                          "y": 0.0\\n\'\n    \'                        },\\n\'\n    \'                        "end": {\\n\'\n    \'                          "x": -30.0,\\n\'\n    \'                          "y": 0.0\\n\'\n    \'                        }\\n\'\n    \'                      },\\n\'\n    \'                      {\\n\'\n    \'                        "control": {\\n\'\n    \'                          "x": 0.0,\\n\'\n    \'                          "y": -30.0\\n\'\n    \'                        },\\n\'\n    \'                        "end": {\\n\'\n    \'                          "x": 30.0,\\n\'\n    \'                          "y": 0.0\\n\'\n    \'                        }\\n\'\n    \'                      }\\n\'\n    \'                    ]\\n\'\n    \'                  }\\n\'\n    \'                ]\\n\'\n    \'              }\\n\'\n    \'            ],\\n\'\n    \'            "spans": []\\n\'\n    \'          }\\n\'\n    \'        },\\n\'\n    \'        "spark": {\\n\'\n    \'          "name": "spark",\\n\'\n    \'          "timeline": {\\n\'\n    \'            "frame_count": 1,\\n\'\n    \'            "keyframes": [\\n\'\n    \'              {\\n\'\n    \'                "blank": false,\\n\'\n    \'                "index": 0,\\n\'\n    \'                "placements": [],\\n\'\n    \'                "shapes": [\\n\'\n    \'                  {\\n\'\n    \'                    "fill": {\\n\'\n    \'                      "a": 255,\\n\'\n    \'                      "b": 64,\\n\'\n    \'                      "g": 224,\\n\'\n    \'                      "r": 255\\n\'\n    \'                    },\\n\'\n    \'                    "outline": [\\n\'\n    \'                      {\\n\'\n    \'                        "control": {\\n\'\n    \'                          "x": 8.0,\\n\'\n    \'                          "y": 0.0\\n\'\n    \'                        },\\n\'\n    \'                        "end": {\\n\'\n    \'                          "x": 0.0,\\n\'\n    \'                          "y": 8.0\\n\'\n    \'                        }\\n\'\n    \'                      },\\n\'\n    \'                      {\\n\'\n    \'                        "control": {\\n\'\n    \'                          "x": -8.0,\\n\'\n    \'                          "y": 0.0\\n\'\n    \'                        },\\n\'\n    \'                        "end": {\\n\'\n    \'                          "x": -8.0,\\n\'\n    \'                          "y": 0.0\\n\'\n    \'                        }\\n\'\n    \'                      },\\n\'\n    \'                      {\\n\'\n    \'                        "control": {\\n\'\n    \'                          "x": 0.0,\\n\'\n    \'                          "y": -8.0\\n\'\n    \'                        },\\n\'\n    \'                        "end": {\\n\'\n    \'                          "x": 8.0,\\n\'\n    \'                          "y": 0.0\\n\'\n    \'                        }\\n\'\n    \'                      }\\n\'\n    \'                    ],\\n\'\n    \'                    "stroke_color": {\\n\'\n    \'                      "a": 255,\\n\'\n    \'                      "b": 0,\\n\'\n    \'                      "g": 32,\\n\'\n    \'                      "r": 64\\n\'\n    \'                    },\\n\'\n    \'                    "stroke_width": 1.5\\n\'\n    \'                  }\\n\'\n    \'                ]\\n\'\n    \'              }\\n\'\n    \'            ],\\n\'\n    \'            "spans": []\\n\'\n    \'          }\\n\'\n    \'        }\\n\'\n    \'      }\\n\'\n    \'    },\\n\'\n    \'    "stage_height": 240,\\n\'\n    \'    "stage_width": 320\\n\'\n    \'  },\\n\'\n    \'  "format": "flashx-json",\\n\'\n    \'  "version": 1\\n\'\n    \'}\\n\'\n    )\n\n    _GOLDEN_SVG = (\n    \'<svg xmlns="http://www.w3.org/2000/svg" width="320" height="240" viewBox="0 0 320 240">\\n\'\n    \'<rect x="0" y="0" width="320" height="240" fill="#102040"/>\\n\'\n    \'<path d="M 110 60 Q 110 60 80 90 Q 50 60 50 60 Q 80 30 110 60 Z" fill="#0080ff" fill-opacity="0.71"/>\\n\'\n    \'<path d="M 94 48 Q 94 48 92 50 Q 90 48 90 48 Q 92 46 94 48 Z" fill="#ff0000" fill-opacity="0.78"/>\\n\'\n    \'<path d="M 70 72 Q 70 72 68 74 Q 66 72 66 72 Q 68 70 70 72 Z" fill="#ff0000" fill-opacity="0.78"/>\\n\'\n    \'<path d="M 256 180 Q 256 180 240 196 Q 224 180 224 180 Q 240 164 256 180 Z" fill="#ffe040" stroke="#402000" stroke-width="1.5"/>\\n\'\n    \'</svg>\\n\'\n    )\n\n    _GOLDEN_BUNDLE = (\n    \'<!DOCTYPE html>\\n\'\n    \'<html>\\n\'\n    \'<head>\\n\'\n    \'<meta charset="utf-8">\\n\'\n    \'<title>flashx scene bundle</title>\\n\'\n    \'<style>body { margin: 0; }</style>\\n\'\n    \'</head>\\n\'\n    \'<body>\\n\'\n    \'<canvas id="stage" width="320" height="240"></canvas>\\n\'\n    \'<script>\\n\'\n    \'(function() {\\n\'\n    \'var ctx = document.getElementById("stage").getContext("2d");\\n\'\n    \'ctx.fillStyle = "rgb(16, 32, 64)";\\n\'\n    \'ctx.fillRect(0, 0, 320, 240);\\n\'\n    \'ctx.setTransform(1, 0, 0, 1, 80, 60);\\n\'\n    \'ctx.fillStyle = "rgba(0, 128, 255, 0.71)";\\n\'\n    \'ctx.beginPath();\\n\'\n    \'ctx.moveTo(110, 60);\\n\'\n    \'ctx.quadraticCurveTo(110, 60, 80, 90);\\n\'\n    \'ctx.quadraticCurveTo(50, 60, 50, 60);\\n\'\n    \'ctx.quadraticCurveTo(80, 30, 110, 60);\\n\'\n    \'ctx.closePath();\\n\'\n    \'ctx.fill();\\n\'\n    \'ctx.setTransform(0.5, 0, 0, 0.5, 92, 48);\\n\'\n    \'ctx.fillStyle = "rgba(255, 0, 0, 0.78)";\\n\'\n    \'ctx.beginPath();\\n\'\n    \'ctx.moveTo(94, 48);\\n\'\n    \'ctx.quadraticCurveTo(94, 48, 92, 50);\\n\'\n    \'ctx.quadraticCurveTo(90, 48, 90, 48);\\n\'\n    \'ctx.quadraticCurveTo(92, 46, 94, 48);\\n\'\n    \'ctx.closePath();\\n\'\n    \'ctx.fill();\\n\'\n    \'ctx.setTransform(0.5, 0, 0, 0.5, 68, 72);\\n\'\n    \'ctx.fillStyle = "rgba(255, 0, 0, 0.78)";\\n\'\n    \'ctx.beginPath();\\n\'\n    \'ctx.moveTo(70, 72);\\n\'\n    \'ctx.quadraticCurveTo(70, 72, 68, 74);\\n\'\n    \'ctx.quadraticCurveTo(66, 72, 66, 72);\\n\'\n    \'ctx.quadraticCurveTo(68, 70, 70, 72);\\n\'\n    \'ctx.closePath();\\n\'\n    \'ctx.fill();\\n\'\n    \'ctx.setTransform(2, 0, 0, 2, 240, 180);\\n\'\n    \'ctx.fillStyle = "rgb(255, 224, 64)";\\n\'\n    \'ctx.strokeStyle = "rgb(64, 32, 0)";\\n\'\n    \'ctx.lineWidth = 1.5;\\n\'\n    \'ctx.beginPath();\\n\'\n    \'ctx.moveTo(256, 180);\\n\'\n    \'ctx.quadraticCurveTo(256, 180, 240, 196);\\n\'\n    \'ctx.quadraticCurveTo(224, 180, 224, 180);\\n\'\n    \'ctx.quadraticCurveTo(240, 164, 256, 180);\\n\'\n    \'ctx.closePath();\\n\'\n    \'ctx.fill();\\n\'\n    \'ctx.stroke();\\n\'\n    \'})();\\n\'\n    \'</script>\\n\'\n    \'</body>\\n\'\n    \'</html>\\n\'\n    )\n\n    # rung011: surface bytes changed (grid repair + #tween-canvas overlay\n    # positioning) — recomputed via the docs/E2E_FIXTURE.md recipe.\n    _GOLDEN_SURFACE_SHA = "ba14dacb311b3df569fb15b78936d4b115ea4b2c567a6c5b35cf6b98f04249a0"  # rung015: timeline bar (Play/F5/F6/F7/add-layer), data-duration, data-index, timeline-wiring script join the surface chrome (docs/E2E_FIXTURE.md recipe)\n\n    # ------------------------------------------------------------------\n    # (a) saved document JSON — exact bytes\n    # ------------------------------------------------------------------\n    def test_golden_saved_document_json(tmp_path):\n        p = tmp_path / "rich.flashx"\n        save(_rich_doc(), str(p))\n        assert p.read_bytes() == _GOLDEN_JSON.encode("utf-8")\n        assert canonical_text(_rich_doc()) == _GOLDEN_JSON\n\n    # ------------------------------------------------------------------\n    # (b) SVG export — exact bytes\n    # ------------------------------------------------------------------\n    def test_golden_svg_export():\n        assert export_svg(_rich_doc()) == _GOLDEN_SVG\n        # deterministic emission: two calls, same bytes\n        assert export_svg(_rich_doc()) == export_svg(_rich_doc())\n\n    # ------------------------------------------------------------------\n    # (c) canvas bundle — exact bytes\n    # ------------------------------------------------------------------\n    def test_golden_canvas_bundle():\n        assert export_bundle(_rich_doc()) == _GOLDEN_BUNDLE\n        assert export_bundle(_rich_doc()) == export_bundle(_rich_doc())\n\n    # ------------------------------------------------------------------\n    # (d) editor surface — exact bytes (sha256 master + containment)\n    # ------------------------------------------------------------------\n    def test_golden_editor_surface_bytes():\n        out = surface_html(_rich_doc())\n        assert hashlib.sha256(out.encode("utf-8")).hexdigest() == _GOLDEN_SURFACE_SHA\n        # the surface embeds the canonical JSON verbatim — the JS-side\n        # serialize entrypoint hands out the SAME bytes save() writes\n        marker = \'<script id="document-data" type="application/json">\'\n        assert marker + _GOLDEN_JSON + "</script>" in out\n        # ... and the rung003 bundle verbatim (html-escaped)\n        import html\n\n        assert html.escape(_GOLDEN_BUNDLE, quote=True) in out\n        # the save/load entrypoints are emitted\n        assert "function fxSerialize()" in out\n        assert "function fxLoad(text)" in out\n        assert \'<button id="serialize-doc">serialize</button>\' in out\n\n    # ------------------------------------------------------------------\n    # full pipeline: save -> load -> re-emit everything, all bytes equal\n    # ------------------------------------------------------------------\n    def test_full_pipeline_roundtrip_bytes(tmp_path):\n        p1 = tmp_path / "a.flashx"\n        p2 = tmp_path / "b.flashx"\n        save(_rich_doc(), str(p1))\n        doc2 = load(str(p1))\n        save(doc2, str(p2))\n        assert p1.read_bytes() == p2.read_bytes()\n        assert export_svg(doc2) == _GOLDEN_SVG\n        assert export_bundle(doc2) == _GOLDEN_BUNDLE\n        assert hashlib.sha256(surface_html(doc2).encode("utf-8")).hexdigest() == _GOLDEN_SURFACE_SHA\n\n    # ------------------------------------------------------------------\n    # distinct-input gate: different docs must not share golden bytes\n    # ------------------------------------------------------------------\n    def test_distinct_inputs_produce_distinct_bytes(tmp_path):\n        other = _rich_doc()\n        other.stage_width = 321  # stage size feeds every exporter\n        assert canonical_text(other) != _GOLDEN_JSON\n        assert export_svg(other) != _GOLDEN_SVG\n        assert export_bundle(other) != _GOLDEN_BUNDLE\n        assert (\n            hashlib.sha256(surface_html(other).encode("utf-8")).hexdigest()\n            != _GOLDEN_SURFACE_SHA\n        )\n', '"""rung007 — timeline grammar tests (layers, F5/F6/F7, playhead scrub).\n\nRED-LEG IDIOM: branched on the existence of flashx_shell.timeline so the\nunpatched tree yields a clean assertion failure (pytest rc=1), not a\ncollection error (rc=2).\n"""\n\nimport importlib.util\nimport os\nimport sys\n\nimport pytest\n\n_REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))\n_SRC = os.path.join(_REPO_ROOT, "src")\nif _SRC not in sys.path:\n    sys.path.insert(0, _SRC)\n\nfrom flashx_ir import (  # noqa: E402\n    Color,\n    Document,\n    Keyframe,\n    Layer,\n    PlacedInstance,\n    Shape,\n    Timeline,\n    TransformMatrix,\n)\n\nHAS_TL = importlib.util.find_spec("flashx_shell.timeline") is not None\n\nif not HAS_TL:\n\n    def test_timeline_red_leg():\n        assert False, "flashx_shell.timeline not implemented yet (RED leg)"\n\nelse:\n    from flashx_ir import QuadraticEdge, Scene  # noqa: E402\n    from flashx_shell.timeline import (  # noqa: E402\n        add_layer,\n        delete_layer,\n        insert_blank_keyframe,\n        insert_frame,\n        insert_keyframe,\n        playhead_scrub,\n        rename_layer,\n        set_locked,\n        set_visible,\n    )\n\n    def _doc_one_layer(name="Layer 1"):\n        doc = Document()\n        doc.scene.layers.append(Layer(name=name))\n        return doc\n\n    def _placement(symbol="sym", depth=1, tx=0.0):\n        return PlacedInstance(\n            symbol, TransformMatrix(1, 0, 0, 1, tx, 0.0), depth=depth\n        )\n\n    def _square():\n        return Shape(\n            fill=Color(255, 0, 0),\n            outline=[\n                QuadraticEdge(control=(0.0, 0.0), end=(10.0, 0.0)),\n                QuadraticEdge(control=(10.0, 0.0), end=(0.0, 0.0)),\n            ],\n        )\n\n    # ------------------------------------------------------------------\n    # (a) layer ops: default naming, ordering, delete refusal, flags\n    # ------------------------------------------------------------------\n    def test_add_layer_default_names_flash_numbered_and_unique():\n        doc = _doc_one_layer("Layer 1")\n        l2 = add_layer(doc)\n        assert l2.name == "Layer 2"\n        l3 = add_layer(doc)\n        assert l3.name == "Layer 3"\n        # a user-named layer that collides with the next default is skipped\n        add_layer(doc, name="Layer 4")\n        l5 = add_layer(doc)\n        assert l5.name == "Layer 5"\n        # new layer lands ABOVE the current top of stack (appended last)\n        assert doc.scene.layers[-1] is l5\n\n    def test_add_layer_explicit_name_used_verbatim():\n        doc = _doc_one_layer("Layer 1")\n        bg = add_layer(doc, name="bg")\n        assert bg.name == "bg"\n\n    def test_delete_layer_refuses_last_layer_and_removes_named():\n        doc = _doc_one_layer("Layer 1")\n        with pytest.raises(ValueError):\n            delete_layer(doc, doc.scene.layers[0])\n        extra = add_layer(doc, name="extra")\n        delete_layer(doc, extra)\n        assert [l.name for l in doc.scene.layers] == ["Layer 1"]\n\n    def test_rename_and_flags_carry_the_gate_state():\n        layer = _doc_one_layer().scene.layers[0]\n        rename_layer(layer, "sky")\n        assert layer.name == "sky"\n        assert layer.visible is True and layer.locked is False\n        set_visible(layer, False)\n        set_locked(layer, True)\n        assert layer.visible is False and layer.locked is True\n        set_visible(layer, True)\n        set_locked(layer, False)\n        assert layer.visible is True and layer.locked is False\n        with pytest.raises(ValueError):\n            rename_layer(layer, "")\n        with pytest.raises(TypeError):\n            set_visible(layer, "yes")\n\n    # ------------------------------------------------------------------\n    # (b) F5: frame insert extends duration, no keyframe, idempotent\n    # ------------------------------------------------------------------\n    def test_f5_extends_duration_without_keyframes():\n        tl = Timeline(frame_count=1)\n        insert_frame(tl, 5)\n        assert tl.frame_count == 5\n        assert tl.keyframes == []\n        # re-F5 at the same index extends, not duplicates\n        insert_frame(tl, 5)\n        assert tl.frame_count == 5\n        # F5 inside the existing duration never shortens it\n        insert_frame(tl, 3)\n        assert tl.frame_count == 5\n        with pytest.raises(ValueError):\n            insert_frame(tl, 0)\n        with pytest.raises(ValueError):\n            insert_frame(tl, "5")\n\n    # ------------------------------------------------------------------\n    # (c) F6: keyframe copies previous keyframe content, idempotent\n    # ------------------------------------------------------------------\n    def test_f6_copies_previous_keyframe_content_deeply():\n        doc = _doc_one_layer()\n        layer = doc.scene.layers[0]\n        tl = layer.timeline\n        tl.frame_count = 10\n        inst = _placement(tx=42.0)\n        tl.keyframes.append(Keyframe(index=0, placements=[inst], shapes=[]))\n        insert_keyframe(tl, 5)\n        kf = [k for k in tl.keyframes if k.index == 4][0]\n        assert len(kf.placements) == 1\n        cp = kf.placements[0]\n        assert cp is not inst\n        assert cp.to_dict() == inst.to_dict()\n        # deep copy: mutating the copy leaves the source untouched\n        cp.transform.tx = 0.0\n        assert inst.transform.tx == 42.0\n        # re-F6 at the same frame is a no-op, never a duplicate keyframe\n        insert_keyframe(tl, 5)\n        assert len([k for k in tl.keyframes if k.index == 4]) == 1\n        assert len(tl.keyframes) == 2\n        # F6 outside the duration is rejected\n        with pytest.raises(ValueError):\n            insert_keyframe(tl, 11)\n        with pytest.raises(ValueError):\n            insert_keyframe(tl, 0)\n\n    def test_f6_on_empty_timeline_makes_empty_keyframe():\n        tl = Timeline(frame_count=3)\n        insert_keyframe(tl, 1)\n        assert [k.index for k in tl.keyframes] == [0]\n        assert tl.keyframes[0].placements == []\n        assert tl.keyframes[0].shapes == []\n\n    # ------------------------------------------------------------------\n    # (d) F7: blank keyframe, IR blank flag round-trips\n    # ------------------------------------------------------------------\n    def test_f7_blank_keyframe_is_empty_and_flagged():\n        doc = _doc_one_layer()\n        tl = doc.scene.layers[0].timeline\n        tl.frame_count = 10\n        tl.keyframes.append(Keyframe(index=0, placements=[_placement()]))\n        insert_blank_keyframe(tl, 6)\n        kf = [k for k in tl.keyframes if k.index == 5][0]\n        assert kf.blank is True\n        assert kf.placements == [] and kf.shapes == []\n        # re-F7 at the same frame is a no-op\n        insert_blank_keyframe(tl, 6)\n        assert len([k for k in tl.keyframes if k.index == 5]) == 1\n        # F6 on an existing plain keyframe does not blank it\n        insert_keyframe(tl, 1)\n        assert tl.keyframes[0].blank is False\n\n    def test_keyframe_blank_flag_round_trips_through_json():\n        kf = Keyframe(index=3, blank=True)\n        rt = Keyframe.from_json(kf.to_json())\n        assert rt.blank is True\n        assert Keyframe(index=3).to_dict()["blank"] is False\n\n    def test_layer_carries_timeline_and_gate_flags_through_json():\n        doc = _doc_one_layer("Layer 1")\n        layer = doc.scene.layers[0]\n        set_visible(layer, False)\n        set_locked(layer, True)\n        insert_frame(layer.timeline, 4)\n        rt = Document.from_json(doc.to_json())\n        rl = rt.scene.layers[0]\n        assert rl.visible is False and rl.locked is True\n        assert rl.timeline.frame_count == 4\n\n    # ------------------------------------------------------------------\n    # (e) playhead scrub: per-layer snapshot from nearest keyframe <= frame\n    # ------------------------------------------------------------------\n    def test_scrub_snapshot_follows_nearest_keyframe_and_blank_gap():\n        doc = _doc_one_layer()\n        tl = doc.scene.layers[0].timeline\n        tl.frame_count = 12\n        inst = _placement(tx=7.0)\n        tl.keyframes.append(Keyframe(index=0, placements=[inst]))\n        # F6 at frame 5 -> index 4 carries the instance forward\n        insert_keyframe(tl, 5)\n        # F7 at frame 8 -> index 7 blanks it\n        insert_blank_keyframe(tl, 8)\n        snap = playhead_scrub(doc, 1)\n        assert snap["Layer 1"] == [inst]\n        assert playhead_scrub(doc, 4)["Layer 1"] == [inst]\n        assert playhead_scrub(doc, 5)["Layer 1"] == [inst]\n        assert playhead_scrub(doc, 7)["Layer 1"] == [inst]\n        assert playhead_scrub(doc, 8)["Layer 1"] == []\n        assert playhead_scrub(doc, 12)["Layer 1"] == []\n        with pytest.raises(ValueError):\n            playhead_scrub(doc, 0)\n\n    def test_scrub_per_layer_invisible_layer_renders_empty():\n        doc = _doc_one_layer("Layer 1")\n        tl = doc.scene.layers[0].timeline\n        tl.frame_count = 6\n        tl.keyframes.append(Keyframe(index=0, placements=[_placement()]))\n        top = add_layer(doc, name="top")\n        set_visible(top, False)\n        top.timeline.frame_count = 6\n        top.timeline.keyframes.append(Keyframe(index=0, placements=[_placement()]))\n        snap = playhead_scrub(doc, 1)\n        # visibility is the render gate: hidden layer contributes nothing,\n        # locked layers still render (lock is an edit gate)\n        assert snap["Layer 1"] != []\n        assert snap["top"] == []\n        set_visible(top, True)\n        set_locked(top, True)\n        snap = playhead_scrub(doc, 1)\n        assert snap["top"] != []\n\n    # ------------------------------------------------------------------\n    # (f) surface: timeline region rows, frame cells, playhead, determinism\n    # ------------------------------------------------------------------\n    from flashx_shell.surface import surface_html  # noqa: E402\n\n    def _count_marker(out, marker):\n        return out.count(marker)\n\n    def test_surface_timeline_region_renders_rows_cells_playhead():\n        doc = _doc_one_layer()\n        layer = doc.scene.layers[0]\n        set_locked(layer, True)\n        tl = layer.timeline\n        tl.frame_count = 10\n        tl.keyframes.append(Keyframe(index=0, placements=[_placement()]))\n        insert_blank_keyframe(tl, 6)\n        out = surface_html(doc)\n        # rung015: #timeline now carries the playback-loop data attribute\n        assert \'<div id="timeline" data-duration="10">\' in out\n        assert \'<div id="playhead" data-frame="1"></div>\' in out\n        assert (\n            \'<div class="layer-row" data-layer="Layer 1" data-index="0">\' in out\n        )\n        assert \'<span class="layer-name">Layer 1</span>\' in out\n        assert \'<span class="layer-eye" data-visible="on">eye</span>\' in out\n        assert \'<span class="layer-lock" data-locked="on">lock</span>\' in out\n        # exactly 20 frame cells for this single-row doc (N=20 window)\n        assert _count_marker(out, \'<span class="cell\') == 20\n        # frame 1 is a keyframe cell; frame 6 is a blank keyframe cell;\n        # frame 7 is an ordinary in-duration cell\n        assert \'<span class="cell kf" data-frame="1"></span>\' in out\n        assert \'<span class="cell kf blank" data-frame="6"></span>\' in out\n        assert \'<span class="cell" data-frame="7"></span>\' in out\n        # frames beyond the layer\'s duration render as out cells\n        assert \'<span class="cell out" data-frame="11"></span>\' in out\n\n    def test_surface_timeline_rows_top_layer_first():\n        doc = _doc_one_layer("Layer 1")\n        add_layer(doc, name="top")\n        out = surface_html(doc)\n        i_top = out.index(\'data-layer="top"\')\n        i_bottom = out.index(\'data-layer="Layer 1"\')\n        assert i_top < i_bottom\n\n    def test_surface_timeline_bytes_deterministic_and_distinct():\n        d1 = _doc_one_layer()\n        d2 = _doc_one_layer()\n        o1 = surface_html(d1)\n        assert surface_html(d2) == o1\n        assert surface_html(d1) == o1\n        d3 = _doc_one_layer()\n        set_visible(d3.scene.layers[0], False)\n        o3 = surface_html(d3)\n        assert o3 != o1\n        assert o1.endswith("\\n") and o3.endswith("\\n")\n', '"""rung015 — live timeline + playback wiring: headless dispatch tests.\n\nWires the rung012 timeline handlers to the emitted surface: the\nTIMELINE_WIRING_JS client script (layer ops, F5/F6/F7 frame ops at the\nplayhead layer, playhead click/drag -> tl_scrub, Play/Stop loop) is\nembedded in the surface after the bridge client and injected by app.py\nalongside the rung014 stage wiring.\n\nrung012 CONTRACT (measured, read from bridge.py — not assumed):\ntl_scrub is a QUERY — it validates the frame through rung007\'s public\nplayhead_scrub, never mutates the IR, and dispatch reports changed=False\n(reply surface null). Playback is therefore doc-stateless on the server:\nthe client-driven tl_scrub stream IS the playback loop (the server stays\nloop-free; v1 proof limit — the setInterval cadence is not deterministic).\n\nRED-LEG IDIOM (binding): the new symbol (TIMELINE_WIRING_JS) is read as\na RUNTIME attribute of the surface module, never an import statement, so\nan unpatched HEAD fails rc=1 (assertion), never rc=2 (collection error).\n"""\n\nimport importlib.util\nimport inspect\nimport json\n\nimport pytest\n\nHAS_BRIDGE = importlib.util.find_spec("flashx_shell.bridge") is not None\n\nif not HAS_BRIDGE:\n\n    def test_timeline_wiring_red_leg():\n        assert False, "flashx_shell.bridge not importable (RED leg)"\n\nelse:\n\n    from flashx_ir import (\n        Color,\n        Document,\n        Keyframe,\n        Layer,\n        LibrarySymbol,\n        PlacedInstance,\n        QuadraticEdge,\n        Scene,\n        Shape,\n        Timeline,\n        TransformMatrix,\n    )\n    from flashx_ir.persistence import canonical_text\n    from flashx_shell import app as fx_app\n    from flashx_shell import bridge\n    from flashx_shell import surface as fx_surface\n    from flashx_shell.surface import surface_html\n    from flashx_shell.timeline import playhead_scrub\n    # the nine rung012 timeline commands this rung wires (verbatim names)\n    TIMELINE_COMMANDS = (\n        "tl_add_layer",\n        "tl_delete_layer",\n        "tl_rename_layer",\n        "tl_set_visible",\n        "tl_set_locked",\n        "tl_insert_frame",\n        "tl_insert_keyframe",\n        "tl_insert_blank_keyframe",\n        "tl_scrub",\n    )\n\n    # ------------------------------------------------------------------\n    # Fixture: layer "bg", 6 frames, content keyframe at frame 1, BLANK\n    # keyframe at frame 4 — scrub snapshots differ across the sweep and\n    # some frames are non-empty (the two-state gate for the immutability\n    # proof: the playback sweep actually observes content, it does not\n    # pass on an empty document).\n    # ------------------------------------------------------------------\n    def _fixture_doc():\n        sq = Shape(\n            fill=Color(0, 128, 255),\n            outline=[\n                QuadraticEdge(control=(0.0, 0.0), end=(100.0, 0.0)),\n                QuadraticEdge(control=(100.0, 0.0), end=(100.0, 100.0)),\n                QuadraticEdge(control=(100.0, 100.0), end=(0.0, 100.0)),\n                QuadraticEdge(control=(0.0, 100.0), end=(0.0, 0.0)),\n            ],\n        )\n        sym = LibrarySymbol(\n            "sq",\n            Timeline(frame_count=6, keyframes=[Keyframe(index=0, shapes=[sq])]),\n        )\n        layer = Layer("bg", timeline=Timeline(frame_count=6))\n        layer.timeline.keyframes.append(Keyframe(index=0, shapes=[sq]))\n        layer.timeline.keyframes.append(Keyframe(index=3, blank=True))\n        return Document(\n            stage_width=200,\n            stage_height=100,\n            background_color=Color(0, 0, 0),\n            scene=Scene(library={"sq": sym}, layers=[layer]),\n        )\n\n    def _run(doc, name, args=None, seq=1, state=None):\n        st = state if state is not None else bridge.EditState()\n        doc2, st2, changed, reply = bridge.dispatch(\n            doc, bridge.Command(name, args or {}, seq), st\n        )\n        return doc2, st2, changed, json.loads(reply)\n\n    # ------------------------------------------------------------------\n    # (a) RED leg: the rung015 export + emitted wiring exist\n    # ------------------------------------------------------------------\n    def test_red_leg_timeline_wiring_export_exists():\n        assert hasattr(fx_surface, "TIMELINE_WIRING_JS"), (\n            "rung015 TIMELINE_WIRING_JS absent from flashx_shell.surface"\n        )\n\n    def test_timeline_wiring_sends_the_timeline_commands():\n        wiring = getattr(fx_surface, "TIMELINE_WIRING_JS", None)\n        assert wiring is not None, "TIMELINE_WIRING_JS missing"\n        missing = [c for c in TIMELINE_COMMANDS if \'send("\' + c not in wiring]\n        assert not missing, f"timeline wiring never sends: {missing}"\n\n    def test_wiring_embedded_in_surface_after_bridge_client():\n        html = surface_html(_fixture_doc())\n        assert \'<script id="timeline-wiring">\' in html\n        assert html.index(\'<script id="bridge-client">\') < html.index(\n            \'<script id="timeline-wiring">\'\n        ), "timeline wiring must come after the bridge client it sends through"\n\n    def test_surface_emits_play_button_and_duration():\n        html = surface_html(_fixture_doc())\n        # the Play button lives in the timeline bar, initially stopped\n        assert \'<button id="play-btn" data-playing="off">Play</button>\' in html\n        # the timeline bar carries the frame-op + add-layer controls\n        for bid in ("f5-btn", "f6-btn", "f7-btn", "add-layer-btn"):\n            assert \'id="\' + bid + \'"\' in html\n        # doc-duration data attribute for the playback loop bounds\n        assert \'data-duration="6"\' in html\n\n    def test_wiring_has_play_loop_and_guards():\n        wiring = getattr(fx_surface, "TIMELINE_WIRING_JS", "")\n        # deterministic-guard: a double install is a no-op (rung014 pattern)\n        assert "window.fxTimelineWired" in wiring\n        # Play = a client-side timer sending tl_scrub 1..duration, looping\n        assert "setInterval(" in wiring and "clearInterval(" in wiring\n        assert \'send("tl_scrub"\' in wiring\n        # guarded on the bridge client\'s presence (no bare webkit access)\n        assert "window.sendCommand" in wiring\n\n    def test_app_injects_timeline_wiring_userscript():\n        src = inspect.getsource(fx_app)\n        assert "TIMELINE_WIRING_JS" in src, (\n            "app.py must inject TIMELINE_WIRING_JS as a UserScript "\n            "(rung014 pattern)"\n        )\n\n    def test_editstate_gains_no_new_fields():\n        import dataclasses\n\n        names = {f.name for f in dataclasses.fields(bridge.EditState)}\n        assert names == {"active_tool", "selected", "mixer", "drag"}, (\n            "rung015 must not reshape EditState (rung012 contract)"\n        )\n\n    # ------------------------------------------------------------------\n    # (b) layer op sequences through dispatch (rung007 semantics via the\n    #     bridge path — delegation, not re-implementation)\n    # ------------------------------------------------------------------\n    def test_layer_op_sequence_through_dispatch():\n        doc = _fixture_doc()\n        # add: appends ABOVE the top (Flash MX), default Flash numbering\n        doc2, _s, changed, reply = _run(doc, "tl_add_layer", {})\n        assert changed is True and reply["changed"] is True\n        assert [l.name for l in doc2.scene.layers] == ["bg", "Layer 1"]\n        # rename: distinct inputs give distinct names; same-value is a no-op\n        doc3, _s2, changed2, _r2 = _run(\n            doc2, "tl_rename_layer", {"layer": 1, "name": "body"}\n        )\n        assert changed2 is True\n        assert doc3.scene.layers[1].name == "body"\n        _doc3b, _s3, changed3, _r3 = _run(\n            doc3, "tl_rename_layer", {"layer": 1, "name": "body"}\n        )\n        assert changed3 is False\n        # eye: the render gate toggles; same-value write is NOT a change\n        doc4, _s4, changed4, _r4 = _run(\n            doc3, "tl_set_visible", {"layer": 0, "visible": False}\n        )\n        assert changed4 is True and doc4.scene.layers[0].visible is False\n        _doc4b, _s5, changed5, _r5 = _run(\n            doc4, "tl_set_visible", {"layer": 0, "visible": False}\n        )\n        assert changed5 is False\n        # lock: the edit gate — locked layers STILL render\n        doc4b, _s5b, changed5b, _r5b = _run(\n            doc4, "tl_set_visible", {"layer": 0, "visible": True}\n        )\n        assert changed5b is True\n        doc5, _s6, changed6, _r6 = _run(\n            doc4b, "tl_set_locked", {"layer": 0, "locked": True}\n        )\n        assert changed6 is True and doc5.scene.layers[0].locked is True\n        # locked layers still render (lock is the edit gate, not render)\n        raw = playhead_scrub(doc5, 1)\n        assert any(len(v) > 0 for v in raw.values())\n\n    def test_delete_layer_sequence_and_last_layer_refusal():\n        doc = _fixture_doc()\n        doc2, _s, _c1, _r1 = _run(doc, "tl_add_layer", {})\n        doc3, _s2, changed, reply = _run(\n            doc2, "tl_delete_layer", {"layer": 1}\n        )\n        assert changed is True and len(doc3.scene.layers) == 1\n        before = canonical_text(doc3)\n        _doc4, _s3, changed2, reply2 = _run(doc3, "tl_delete_layer", {"layer": 0})\n        # Flash refuses: the last remaining layer cannot be deleted —\n        # error envelope, no mutation (rung012 no-mutation invariant)\n        assert changed2 is False\n        assert reply2["error"]["cmd"] == "tl_delete_layer"\n        assert "state" not in reply2 and reply2["surface"] is None\n        assert canonical_text(doc3) == before\n\n    # ------------------------------------------------------------------\n    # (c) tl_scrub — rung012 shipped it as a QUERY (doc-stateless): the\n    #     reply carries NO rendered surface and the doc is untouched.\n    #     This test pins the shipped semantics (read from bridge.py).\n    # ------------------------------------------------------------------\n    def test_tl_scrub_is_doc_stateless_with_no_surface_reply():\n        doc = _fixture_doc()\n        before = canonical_text(doc)\n        _doc2, _s, changed, reply = _run(doc, "tl_scrub", {"frame": 2}, seq=7)\n        assert changed is False\n        assert reply["seq"] == 7 and reply["changed"] is False\n        assert reply["surface"] is None\n        assert canonical_text(doc) == before\n\n    def test_tl_scrub_bad_frames_are_error_envelopes():\n        doc = _fixture_doc()\n        before = canonical_text(doc)\n        for bad in ({"frame": 0}, {"frame": -1}, {"frame": "2"}, {}):\n            _doc2, _s, changed, reply = _run(doc, "tl_scrub", bad)\n            assert changed is False and reply["error"]["cmd"] == "tl_scrub"\n        assert canonical_text(doc) == before\n\n    # ------------------------------------------------------------------\n    # (d) playback never mutates the Document: a full 1..duration scrub\n    #     sweep through dispatch leaves the IR bytes identical after\n    #     EVERY step. Two-state gate: the sweep must actually observe\n    #     content (non-empty snapshots) and distinct frames distinct\n    #     snapshots — an invariance that passes on an untouched empty\n    #     system is a tautology.\n    # ------------------------------------------------------------------\n    def test_playback_sweep_never_mutates_the_document():\n        doc = _fixture_doc()\n        start = canonical_text(doc)\n        duration = doc.scene.layers[0].timeline.frame_count\n        assert duration == 6\n        non_empty = 0\n        snapshots = set()\n        for frame in range(1, duration + 1):\n            doc2, _s, changed, reply = _run(\n                doc, "tl_scrub", {"frame": frame}, seq=frame\n            )\n            assert changed is False, f"scrub frame {frame} must not report changed"\n            assert reply["surface"] is None\n            assert canonical_text(doc2) == start, (\n                f"playback sweep mutated the Document at frame {frame}"\n            )\n            raw = playhead_scrub(doc, frame)\n            assert isinstance(raw, dict)\n            # repr-keyed fingerprint (snapshot items are IR objects)\n            if any(len(v) > 0 for v in raw.values()):\n                non_empty += 1\n            snapshots.add(\n                json.dumps(\n                    {k: [repr(i) for i in v] for k, v in raw.items()}, sort_keys=True\n                )\n            )\n        # the sweep was a REAL playback: content observed, frames distinct\n        assert non_empty >= 1, "sweep saw no content — the gate is tautological"\n        assert len(snapshots) >= 2, (\n            "distinct frames produced identical snapshots — broken reader"\n        )\n        assert canonical_text(doc) == start\n']
-    for _s in _sources:
-        exec(compile(_s, '<generator_test>', 'exec'), globals())
+
+    from flashx_ir import Document, Keyframe, Layer, Timeline
+    from flashx_ir.persistence import canonical_text
+    from flashx_shell import app as fx_app
+    from flashx_shell import bridge
+    # rung015-only names must be RUNTIME attribute accesses, never
+    # import statements — a missing name must fail rc=1 (RED leg), not
+    # rc=2 (collection error on unpatched HEAD).
+    from flashx_shell import surface as fx_surface
+
+    def _require_wiring():
+        """The rung015 gate: every test below asserts the wiring is
+        implemented first, so on the pre-implementation HEAD each new
+        test fails as an assertion (rc=1), not a collection error."""
+        assert hasattr(fx_surface, "TIMELINE_WIRING_JS"), (
+            "rung015 timeline wiring missing from surface.py (RED leg)"
+        )
+
+    # The EXACT command set rung012 shipped (rung014's five included) —
+    # rung015 is wiring only, so the dispatch table must not grow.
+    RUNG012_COMMANDS = {
+        "tool_select",
+        "select_click",
+        "select_marquee",
+        "prop_commit",
+        "tl_add_layer",
+        "tl_delete_layer",
+        "tl_rename_layer",
+        "tl_set_visible",
+        "tl_set_locked",
+        "tl_insert_frame",
+        "tl_insert_keyframe",
+        "tl_insert_blank_keyframe",
+        "tl_scrub",
+        "mixer_set_rgb",
+        "mixer_set_alpha",
+        "swatch_pick",
+        "doc_save",
+        "doc_load",
+        "tool_drag_begin",
+        "tool_drag_update",
+        "tool_drag_end",
+        "key_delete",
+        "key_escape",
+    }
+
+    # ------------------------------------------------------------------
+    # Fixtures + dispatch helpers (the bridge path: decode -> dispatch,
+    # exactly what the page's sendCommand produces)
+    # ------------------------------------------------------------------
+    def _doc_layer(name="Layer 1", frame_count=1, keyframes=None):
+        layer = Layer(name=name)
+        if frame_count != 1 or keyframes is not None:
+            layer.timeline = Timeline(
+                frame_count=frame_count,
+                keyframes=keyframes if keyframes is not None else [],
+            )
+        return layer
+
+    def _cmd(name, args=None, seq=1):
+        return bridge.Command(name, args or {}, seq)
+
+    def _run(doc, name, args=None, seq=1, state=None):
+        st = state if state is not None else bridge.EditState()
+        doc2, st2, changed, reply = bridge.dispatch(doc, _cmd(name, args, seq), st)
+        return doc2, st2, changed, json.loads(reply)
+
+    # ------------------------------------------------------------------
+    # (a) RED leg: wiring exported, dispatch table NOT reshaped
+    # ------------------------------------------------------------------
+    def test_red_leg_timeline_wiring_exported():
+        _require_wiring()
+        js = fx_surface.TIMELINE_WIRING_JS
+        assert isinstance(js, str) and js.strip().startswith("(function () {")
+        # a distinct client script, not a re-export of the rung012/014 ones
+        assert js != fx_surface.BRIDGE_CLIENT_JS
+        assert js != fx_surface.STAGE_WIRING_JS
+
+    def test_rung015_adds_no_bridge_commands():
+        _require_wiring()
+        # wiring, not new bridge commands: the dispatch table is exactly
+        # what rung012 shipped (rung014's five included)
+        _require_wiring()
+        assert set(bridge._HANDLERS) == RUNG012_COMMANDS
+
+    def test_timeline_wiring_is_guarded_and_sends_the_tl_commands():
+        _require_wiring()
+        js = fx_surface.TIMELINE_WIRING_JS
+        # double-install guard (embedded + UserScript-injected)
+        assert "window.fxTimelineWired" in js
+        # headless guard: no timeline element -> no listeners, no throw
+        assert 'getElementById("timeline")' in js
+        # guarded on webkit presence: send() requires the rung012 bridge
+        assert "window.webkit" in js and "messageHandlers.flashx" in js
+        # every rung012 tl_* command the wiring maps is sent by name
+        for cmd in (
+            "tl_add_layer",
+            "tl_delete_layer",
+            "tl_rename_layer",
+            "tl_set_visible",
+            "tl_set_locked",
+            "tl_insert_frame",
+            "tl_insert_keyframe",
+            "tl_insert_blank_keyframe",
+            "tl_scrub",
+        ):
+            assert f'send("{cmd}"' in js
+
+    def test_timeline_wiring_maps_the_documented_affordances():
+        _require_wiring()
+        js = fx_surface.TIMELINE_WIRING_JS
+        # layer ops: eye/lock toggle from the row's data-visible/locked,
+        # per-row del gate, add-layer button, inline rename input
+        assert 'data-visible") === "off"' in js
+        assert 'data-locked") === "off"' in js
+        assert 'closest(".layer-del")' in js
+        assert 'getElementById("tl-add-layer")' in js
+        assert "dblclick" in js and 'closest(".layer-name")' in js
+        assert "createElement" in js  # the inline rename input
+        # playhead: cell pointerdown + drag; frame cells are the track
+        assert "pointerdown" in js and "pointermove" in js
+        # frame ops on the playhead layer via F5/F6/F7 (timeline.py's
+        # deferred key wiring)
+        for key in ("F5", "F6", "F7"):
+            assert f'evt.key === "{key}"' in js
+
+    def test_playback_loop_is_client_side_only():
+        _require_wiring()
+        js = fx_surface.TIMELINE_WIRING_JS
+        # the loop lives in the page: a timer sends tl_scrub 1..duration
+        assert "setInterval" in js and "clearInterval" in js
+        assert 'send("tl_scrub"' in js
+        assert 'getElementById("play-doc")' in js
+        assert 'getElementById("stop-doc")' in js
+        assert 'getElementById("tl-add-layer")' in js
+        assert "data-duration" in js
+        # ... and the server never learned a playback command
+        for banned in ("play_doc", "playback", "tl_play", "tl_stop"):
+            assert banned not in bridge._HANDLERS
+
+    # ------------------------------------------------------------------
+    # (b) the emitted surface: timeline bar, row attributes, script tag
+    # ------------------------------------------------------------------
+    def test_surface_embeds_timeline_wiring_after_stage_wiring():
+        _require_wiring()
+        doc = Document()
+        doc.scene.layers.append(_doc_layer())
+        out = fx_surface.surface_html(doc)
+        assert (
+            '<script id="timeline-wiring">' + fx_surface.TIMELINE_WIRING_JS + "</script>"
+        ) in out
+        assert (
+            out.index('<script id="bridge-client">')
+            < out.index('<script id="stage-wiring">')
+            < out.index('<script id="timeline-wiring">')
+        )
+        assert fx_surface.surface_html(doc) == out  # deterministic bytes
+
+    def test_surface_emits_the_timeline_bar_and_controls():
+        _require_wiring()
+        # empty document: no layers -> duration 0 (play is a no-op)
+        empty = fx_surface.surface_html(Document())
+        assert '<div id="timeline-bar" data-duration="0">' in empty
+        assert '<button id="play-doc">play</button>' in empty
+        assert '<button id="stop-doc">stop</button>' in empty
+        assert '<button id="tl-add-layer">add layer</button>' in empty
+        # one layer of frame_count 1 -> duration 1; the row carries its
+        # bottom-to-top scene index and a per-row delete gate
+        doc = Document()
+        doc.scene.layers.append(_doc_layer(frame_count=1))
+        one = fx_surface.surface_html(doc)
+        assert '<div id="timeline-bar" data-duration="1">' in one
+        assert '<div class="layer-row" data-layer="Layer 1" data-layer-index="0">' in one
+        assert '<span class="layer-del">del</span>' in one
+
+    def test_row_layer_index_is_the_scene_index_not_the_dom_row():
+        _require_wiring()
+        # rows render TOP of the stack first (reversed), so the DOM row
+        # order is the REVERSE of the scene index the client must send —
+        # the emitted data-layer-index pins that mapping.
+        doc = Document()
+        doc.scene.layers.append(_doc_layer("bottom"))
+        doc.scene.layers.append(_doc_layer("top"))
+        out = fx_surface.surface_html(doc)
+        assert '<div class="layer-row" data-layer="top" data-layer-index="1">' in out
+        assert '<div class="layer-row" data-layer="bottom" data-layer-index="0">' in out
+        assert out.index('data-layer="top"') < out.index('data-layer="bottom"')
+
+    def test_app_injects_timeline_wiring_alongside_stage_wiring():
+        _require_wiring()
+        # two-branch gi guard, real assertions in each branch (no skip)
+        if fx_app.HAS_GTK_WEBKIT:
+            assert callable(fx_app.wire_bridge)
+            assert fx_app.TIMELINE_WIRING_JS == fx_surface.TIMELINE_WIRING_JS
+        else:
+            with pytest.raises(RuntimeError, match="GTK4/WebKit unavailable"):
+                fx_app.wire_bridge(
+                    object(),
+                    {"doc": Document(), "state": bridge.EditState()},
+                )
+        # either way the injection rides wire_bridge (rung014 pattern)
+        source = inspect.getsource(fx_app.wire_bridge)
+        assert "TIMELINE_WIRING_JS" in source
+        assert fx_app.__all__ == ["HAS_GTK_WEBKIT", "build_window", "wire_bridge", "main"]
+
+    # ------------------------------------------------------------------
+    # (c) layer ops through the bridge path (rung007 semantics)
+    # ------------------------------------------------------------------
+    def test_tl_add_layer_default_names_and_ordering():
+        _require_wiring()
+        doc = Document()
+        doc.scene.layers.append(_doc_layer("Layer 1"))
+        doc2, _state, changed, reply = _run(doc, "tl_add_layer", {})
+        assert changed is True and reply["changed"] is True
+        assert [l.name for l in doc2.scene.layers] == ["Layer 1", "Layer 2"]
+        # appended ABOVE the current top of the stack (Flash MX)
+        assert doc2.scene.layers[-1].name == "Layer 2"
+
+    def test_tl_add_layer_explicit_name_and_skips_taken_defaults():
+        _require_wiring()
+        doc = Document()
+        doc.scene.layers.append(_doc_layer("Layer 1"))
+        doc2, _s, _c, _r = _run(doc, "tl_add_layer", {"name": "Layer 2"})
+        doc3, _s2, _c2, _r2 = _run(doc2, "tl_add_layer", {})
+        assert [l.name for l in doc3.scene.layers] == ["Layer 1", "Layer 2", "Layer 3"]
+
+    def test_tl_delete_layer_removes_and_refuses_the_last_layer():
+        _require_wiring()
+        doc = Document()
+        doc.scene.layers.append(_doc_layer("Layer 1"))
+        doc.scene.layers.append(_doc_layer("extra"))
+        doc2, _s, changed, reply = _run(doc, "tl_delete_layer", {"layer": 1})
+        assert changed is True
+        assert [l.name for l in doc2.scene.layers] == ["Layer 1"]
+        # the last remaining layer cannot be deleted (Flash refuses)
+        before = canonical_text(doc2)
+        _doc3, _s2, changed2, reply2 = _run(doc2, "tl_delete_layer", {"layer": 0})
+        assert changed2 is False and reply2["error"]["cmd"] == "tl_delete_layer"
+        assert "cannot delete the last layer" in reply2["error"]["message"]
+        assert canonical_text(doc2) == before
+
+    def test_tl_rename_layer_changed_iff_the_name_differs():
+        _require_wiring()
+        doc = Document()
+        doc.scene.layers.append(_doc_layer("Layer 1"))
+        doc2, _s, changed, reply = _run(doc, "tl_rename_layer", {"layer": 0, "name": "sky"})
+        assert changed is True and doc2.scene.layers[0].name == "sky"
+        # same-value write is NOT a change (rung012 measured semantics)
+        _doc3, _s2, changed2, reply2 = _run(doc2, "tl_rename_layer", {"layer": 0, "name": "sky"})
+        assert changed2 is False and "error" not in reply2
+
+    def test_tl_set_visible_and_locked_toggles_change_iff_the_flag_differs():
+        _require_wiring()
+        doc = Document()
+        doc.scene.layers.append(_doc_layer())
+        doc2, _s, changed, _r = _run(doc, "tl_set_visible", {"layer": 0, "visible": False})
+        assert changed is True and doc2.scene.layers[0].visible is False
+        _doc3, _s2, changed2, _r2 = _run(doc2, "tl_set_visible", {"layer": 0, "visible": False})
+        assert changed2 is False  # same-value write
+        doc4, _s3, changed3, _r3 = _run(doc2, "tl_set_locked", {"layer": 0, "locked": True})
+        assert changed3 is True and doc4.scene.layers[0].locked is True
+        # lock is an EDIT gate only: the render flag is untouched
+        assert doc4.scene.layers[0].visible is False
+
+    def test_layer_op_bad_args_and_out_of_range_are_error_envelopes():
+        _require_wiring()
+        doc = Document()
+        doc.scene.layers.append(_doc_layer())
+        before = canonical_text(doc)
+        for cmd, args in (
+            ("tl_delete_layer", {"layer": 5}),
+            ("tl_delete_layer", {"layer": "0"}),
+            ("tl_rename_layer", {"layer": 0}),
+            ("tl_rename_layer", {"layer": 0, "name": ""}),
+            ("tl_set_visible", {"layer": 0, "visible": "no"}),
+            ("tl_set_locked", {"layer": 0, "locked": 1}),
+        ):
+            _doc2, _s, changed, reply = _run(doc, cmd, args)
+            assert changed is False and reply["error"]["cmd"] == cmd
+        assert canonical_text(doc) == before
+
+    # ------------------------------------------------------------------
+    # (d) frame ops through the bridge path (rung007 F5/F6/F7 semantics)
+    # ------------------------------------------------------------------
+    def test_tl_insert_frame_extends_duration_idempotently():
+        _require_wiring()
+        doc = Document()
+        doc.scene.layers.append(_doc_layer(frame_count=1))
+        doc2, _s, changed, _r = _run(doc, "tl_insert_frame", {"layer": 0, "frame": 5})
+        assert changed is True and doc2.scene.layers[0].timeline.frame_count == 5
+        assert doc2.scene.layers[0].timeline.keyframes == []  # F5 makes no keyframe
+        # re-F5 at the same frame: no change (idempotent)
+        _doc3, _s2, changed2, reply2 = _run(doc2, "tl_insert_frame", {"layer": 0, "frame": 5})
+        assert changed2 is False and "error" not in reply2
+
+    def test_tl_insert_keyframe_copies_previous_content_once():
+        _require_wiring()
+        doc = Document()
+        doc.scene.layers.append(_doc_layer(frame_count=10))
+        # F6 at frame 1 (no predecessor -> empty content)
+        doc2, _s, changed, _r = _run(doc, "tl_insert_keyframe", {"layer": 0, "frame": 1})
+        assert changed is True
+        assert [k.index for k in doc2.scene.layers[0].timeline.keyframes] == [0]
+        # F5 to extend, then F6 at 5 -> changed, idempotent on re-send
+        doc3, _s2, _c, _r2 = _run(doc2, "tl_insert_frame", {"layer": 0, "frame": 10})
+        doc4, _s3, changed3, _r3 = _run(doc3, "tl_insert_keyframe", {"layer": 0, "frame": 5})
+        assert changed3 is True
+        _doc5, _s4, changed4, reply4 = _run(doc4, "tl_insert_keyframe", {"layer": 0, "frame": 5})
+        assert changed4 is False and "error" not in reply4
+
+    def test_tl_insert_blank_keyframe_ends_the_carried_content():
+        _require_wiring()
+        doc = Document()
+        doc.scene.layers.append(
+            _doc_layer(
+                frame_count=10,
+                keyframes=[Keyframe(index=0)],
+            )
+        )
+        doc2, _s, changed, _r = _run(
+            doc, "tl_insert_blank_keyframe", {"layer": 0, "frame": 5}
+        )
+        assert changed is True
+        kfs = {k.index: k for k in doc2.scene.layers[0].timeline.keyframes}
+        assert kfs[4].blank is True and kfs[4].shapes == [] and kfs[4].placements == []
+        assert kfs[0].blank is False  # the earlier keyframe is untouched
+        _doc3, _s2, changed2, reply2 = _run(
+            doc2, "tl_insert_blank_keyframe", {"layer": 0, "frame": 5}
+        )
+        assert changed2 is False and "error" not in reply2
+
+    def test_tl_keyframe_beyond_duration_is_refused_and_no_mutation():
+        _require_wiring()
+        doc = Document()
+        doc.scene.layers.append(_doc_layer(frame_count=1))
+        before = canonical_text(doc)
+        _doc2, _s, changed, reply = _run(doc, "tl_insert_keyframe", {"layer": 0, "frame": 10})
+        assert changed is False and reply["error"]["cmd"] == "tl_insert_keyframe"
+        assert "beyond the timeline duration" in reply["error"]["message"]
+        assert canonical_text(doc) == before
+        _doc3, _s2, changed2, reply2 = _run(
+            doc, "tl_insert_blank_keyframe", {"layer": 0, "frame": 10}
+        )
+        assert changed2 is False and reply2["error"]["cmd"] == "tl_insert_blank_keyframe"
+        assert canonical_text(doc) == before
+
+    def test_tl_insert_frame_bad_args_are_error_envelopes():
+        _require_wiring()
+        doc = Document()
+        doc.scene.layers.append(_doc_layer(frame_count=1))
+        before = canonical_text(doc)
+        for args in ({"layer": 0, "frame": "5"}, {"layer": 0, "frame": 0}, {"frame": 2}):
+            _doc2, _s, changed, reply = _run(doc, "tl_insert_frame", args)
+            assert changed is False and reply["error"]["cmd"] == "tl_insert_frame"
+        assert canonical_text(doc) == before
+
+    # ------------------------------------------------------------------
+    # (e) tl_scrub EXACTLY as rung012 shipped it: a query, never a write
+    # ------------------------------------------------------------------
+    def test_tl_scrub_is_a_query_with_changed_false_and_no_surface():
+        _require_wiring()
+        doc = Document()
+        doc.scene.layers.append(
+            _doc_layer(
+                frame_count=5,
+                keyframes=[Keyframe(index=0)],
+            )
+        )
+        for frame in (1, 2, 3, 4, 5):
+            _doc2, state2, changed, reply = _run(doc, "tl_scrub", {"frame": frame})
+            assert changed is False  # rung012 shipped scrub as changed=False
+            assert reply["changed"] is False
+            assert reply["surface"] is None  # no reload on a query
+            assert "error" not in reply
+            # the edit state rides through untouched
+            assert state2.active_tool == "selection"
+            assert state2.selected == []
+
+    def test_tl_scrub_bad_frames_are_error_envelopes():
+        _require_wiring()
+        doc = Document()
+        doc.scene.layers.append(_doc_layer(frame_count=5))
+        before = canonical_text(doc)
+        for args in ({"frame": 0}, {"frame": -1}, {"frame": "2"}, {}):
+            _doc2, _s, changed, reply = _run(doc, "tl_scrub", args)
+            assert changed is False and reply["error"]["cmd"] == "tl_scrub"
+        assert canonical_text(doc) == before
+
+    def test_full_playback_sweep_never_mutates_the_document():
+        _require_wiring()
+        # the JS loop sends tl_scrub for frame = 1..doc_duration; a full
+        # sweep (plus the loop wrap back to 1) must leave the Document
+        # bytes and the edit state unchanged
+        doc = Document()
+        doc.scene.layers.append(
+            _doc_layer(
+                frame_count=10,
+                keyframes=[Keyframe(index=0), Keyframe(index=8, blank=True)],
+            )
+        )
+        doc.scene.layers.append(
+            _doc_layer("fx", frame_count=10, keyframes=[Keyframe(index=2)])
+        )
+        before = canonical_text(doc)
+        state = bridge.EditState()
+        state.selected = [(0, 1)]
+        state.active_tool = "rectangle"
+        duration = max(l.timeline.frame_count for l in doc.scene.layers)
+        assert duration == 10
+        for sweep in (1, 2):  # two full loops — the looping case
+            for frame in range(1, duration + 1):
+                doc2, state2, changed, reply = _run(
+                    doc, "tl_scrub", {"frame": frame}, state=state
+                )
+                assert changed is False
+                assert reply["changed"] is False and reply["surface"] is None
+                assert "error" not in reply
+        assert canonical_text(doc) == before
+        assert state.selected == [(0, 1)]
+        assert state.active_tool == "rectangle"

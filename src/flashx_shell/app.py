@@ -29,7 +29,7 @@ import sys
 
 from flashx_ir import Document
 from flashx_ir.persistence import FormatError, load as _load_document
-from flashx_shell.surface import BRIDGE_CLIENT_JS, STAGE_WIRING_JS, surface_html
+from flashx_shell.surface import BRIDGE_CLIENT_JS, STAGE_WIRING_JS, TIMELINE_WIRING_JS, surface_html
 
 try:
     import gi
@@ -144,6 +144,18 @@ def wire_bridge(webview, ctx) -> None:
     manager.add_script(
         WebKit.UserScript(
             STAGE_WIRING_JS,
+            WebKit.UserContentInjectTopFrame,
+            WebKit.UserScriptInjectDocumentStart,
+        ),
+        None,
+    )
+    # rung015: the timeline wiring (layer/frame ops, playhead scrub, the
+    # JS-side playback loop) is injected alongside the stage wiring — the
+    # same script is embedded in the surface itself, and its
+    # fxTimelineWired flag keeps a double install a no-op.
+    manager.add_script(
+        WebKit.UserScript(
+            TIMELINE_WIRING_JS,
             WebKit.UserContentInjectTopFrame,
             WebKit.UserScriptInjectDocumentStart,
         ),

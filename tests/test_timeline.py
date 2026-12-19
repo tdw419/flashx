@@ -264,7 +264,9 @@ else:
         out = surface_html(doc)
         assert '<div id="timeline">' in out
         assert '<div id="playhead" data-frame="1"></div>' in out
-        assert '<div class="layer-row" data-layer="Layer 1">' in out
+        # rung015: rows carry data-layer-index (the bottom-to-top scene index
+        # the client sends in the tl_* layer args) alongside data-layer
+        assert '<div class="layer-row" data-layer="Layer 1" data-layer-index="0">' in out
         assert '<span class="layer-name">Layer 1</span>' in out
         assert '<span class="layer-eye" data-visible="on">eye</span>' in out
         assert '<span class="layer-lock" data-locked="on">lock</span>' in out
