@@ -85,6 +85,10 @@ def fields_for(
             )
         x0, y0, x1, y1 = placed_bbox(doc, instance)
         return [
+            # rung016: the rung013 naming-contract carrier becomes an
+            # editable field (prefix__TEXT__action names authored from the
+            # shell UI). Unnamed instances read as "" (absent IR value).
+            ("name", "text", instance.name if instance.name is not None else ""),
             ("x", "number", x0),
             ("y", "number", y0),
             ("width", "number", x1 - x0),

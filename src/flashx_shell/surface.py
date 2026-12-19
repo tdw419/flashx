@@ -29,6 +29,7 @@ from __future__ import annotations
 
 import html
 import json
+from typing import Optional
 
 from flashx_ir import Document
 from flashx_ir.export_bundle import export_bundle
@@ -47,7 +48,7 @@ from flashx_shell.selection import selection_payload
 from flashx_shell.timeline import FRAME_WINDOW
 from flashx_shell.tools import TOOLS, options_for
 
-__all__ = ["surface_html", "BRIDGE_CLIENT_JS", "STAGE_WIRING_JS", "TIMELINE_WIRING_JS"]
+__all__ = ["surface_html", "BRIDGE_CLIENT_JS", "STAGE_WIRING_JS", "PANEL_WIRING_JS", "TIMELINE_WIRING_JS"]
 
 
 def _fmt(v: float) -> str:
@@ -469,6 +470,16 @@ STAGE_WIRING_JS = (
     "    });"
     "    stage.addEventListener(\"pointerup\", finishGesture);"
     "    stage.addEventListener(\"pointerleave\", finishGesture);"
+    # rung016 amendment: the tool buttons carry click listeners emitting
+    # tool_select — switching off selection is possible from the live UI.
+    "    var toolBtns = document.querySelectorAll(\"#tools button.tool\");"
+    "    for (var ti = 0; ti < toolBtns.length; ti++) {"
+    "      (function (btn) {"
+    "        btn.addEventListener(\"click\", function () {"
+    "          send(\"tool_select\", { name: btn.getAttribute(\"data-tool\") });"
+    "        });"
+    "      })(toolBtns[ti]);"
+    "    }"
     "    document.addEventListener(\"keydown\", function (evt) {"
     "      if (evt.key === \"Delete\") {"
     "        send(\"key_delete\", {});"
@@ -476,6 +487,141 @@ STAGE_WIRING_JS = (
     "        send(\"key_escape\", {});"
     "      }"
     "    });"
+    "  }"
+    "  if (document.readyState === \"loading\") {"
+    "    document.addEventListener(\"DOMContentLoaded\", wire);"
+    "  } else {"
+    "    wire();"
+    "  }"
+    "})();"
+)
+
+# rung016: the panel wiring page script — the Properties inputs, Color
+# Mixer wells/inputs, Color Swatches cells and the Save/Open/Export-SVG
+# file actions are wired to the rung012 bridge commands:
+#   - Properties input  -> prop_commit {field, value, key} with the
+#     rung009 commit rules mirrored from the commit-rules script data:
+#     Enter commits immediately, focus-out commits ONLY when the text
+#     differs from the last committed text, Esc reverts and never commits.
+#   - mixer channel inputs -> mixer_set_rgb {r, g, b}; alpha input ->
+#     mixer_set_alpha {alpha} (rung009 panels model via the bridge).
+#   - well click  -> well_select {well} (sets EditState.active_well).
+#   - swatch click -> swatch_pick {row, col, well: <active well>}.
+#   - save/open/export buttons -> doc_save / doc_load / export_svg with
+#     the FIXED default document path (proof limit: no native file
+#     dialogs in v1).
+# Guards: the send() gate requires the rung012 bridge client, and the
+# fxPanelWired flag makes a double install (the script is BOTH embedded
+# in the surface and injected as a UserScript by app.py, rung014
+# pattern) a no-op instead of doubled listeners.
+PANEL_WIRING_JS = (
+    "(function () {"
+    "  if (window.fxPanelWired) { return; }"
+    "  window.fxPanelWired = true;"
+    "  var activeWell = \"fill\";"
+    "  var DOC_PATH = \"flashx_document.json\";"
+    "  function send(cmd, args) {"
+    "    if (window.sendCommand) { window.sendCommand(cmd, args); }"
+    "  }"
+    "  function num(el) {"
+    "    var v = parseFloat(el.value);"
+    "    return isNaN(v) ? null : v;"
+    "  }"
+    "  function committedText(field) {"
+    "    var dataEl = document.getElementById(\"commit-data\");"
+    "    if (!dataEl) { return \"\"; }"
+    "    try {"
+    "      var data = JSON.parse(dataEl.textContent);"
+    "      for (var i = 0; i < data.fields.length; i++) {"
+    "        if (data.fields[i].field === field) { return data.fields[i].committed; }"
+    "      }"
+    "    } catch (e) {}"
+    "    return \"\";"
+    "  }"
+    "  function wireProps() {"
+    "    var inputs = document.querySelectorAll('#props input[data-field]');"
+    "    for (var i = 0; i < inputs.length; i++) {"
+    "      (function (input) {"
+    "        var field = input.getAttribute(\"data-field\");"
+    "        input.addEventListener(\"keydown\", function (evt) {"
+    "          if (evt.key === \"Enter\") {"
+    "            send(\"prop_commit\", { field: field, value: input.value, key: \"enter\" });"
+    "          } else if (evt.key === \"Escape\") {"
+    "            input.value = committedText(field);"
+    "          }"
+    "        });"
+    "        input.addEventListener(\"focusout\", function () {"
+    "          if (String(input.value) !== committedText(field)) {"
+    "            send(\"prop_commit\", { field: field, value: input.value, key: \"focus-out\" });"
+    "          }"
+    "        });"
+    "      })(inputs[i]);"
+    "    }"
+    "  }"
+    "  function sendMixerRgb() {"
+    "    var r = document.querySelector('.mixer-channel-input[data-channel=\"r\"]');"
+    "    var g = document.querySelector('.mixer-channel-input[data-channel=\"g\"]');"
+    "    var b = document.querySelector('.mixer-channel-input[data-channel=\"b\"]');"
+    "    if (!r || !g || !b) { return; }"
+    "    send(\"mixer_set_rgb\", { r: num(r), g: num(g), b: num(b) });"
+    "  }"
+    "  function wireMixer() {"
+    "    var channels = document.querySelectorAll(\".mixer-channel-input\");"
+    "    for (var i = 0; i < channels.length; i++) {"
+    "      channels[i].addEventListener(\"change\", sendMixerRgb);"
+    "    }"
+    "    var alpha = document.querySelector(\".mixer-alpha-input\");"
+    "    if (alpha) {"
+    "      alpha.addEventListener(\"change\", function () {"
+    "        send(\"mixer_set_alpha\", { alpha: num(alpha) });"
+    "      });"
+    "    }"
+    "    var wells = document.querySelectorAll(\".well\");"
+    "    for (var w = 0; w < wells.length; w++) {"
+    "      (function (well) {"
+    "        well.addEventListener(\"click\", function () {"
+    "          activeWell = well.getAttribute(\"data-well\") || \"fill\";"
+    "          send(\"well_select\", { well: activeWell });"
+    "        });"
+    "      })(wells[w]);"
+    "    }"
+    "    var swatches = document.querySelectorAll(\".swatch\");"
+    "    for (var s = 0; s < swatches.length; s++) {"
+    "      (function (sw) {"
+    "        sw.addEventListener(\"click\", function () {"
+    "          send(\"swatch_pick\", {"
+    "            row: parseInt(sw.getAttribute(\"data-row\"), 10),"
+    "            col: parseInt(sw.getAttribute(\"data-col\"), 10),"
+    "            well: activeWell"
+    "          });"
+    "        });"
+    "      })(swatches[s]);"
+    "    }"
+    "  }"
+    "  function wireFileActions() {"
+    "    var save = document.getElementById(\"doc-save\");"
+    "    if (save) {"
+    "      save.addEventListener(\"click\", function () {"
+    "        send(\"doc_save\", { path: DOC_PATH });"
+    "      });"
+    "    }"
+    "    var load = document.getElementById(\"doc-load\");"
+    "    if (load) {"
+    "      load.addEventListener(\"click\", function () {"
+    "        send(\"doc_load\", { path: DOC_PATH });"
+    "      });"
+    "    }"
+    "    var svg = document.getElementById(\"svg-export\");"
+    "    if (svg) {"
+    "      svg.addEventListener(\"click\", function () {"
+    "        send(\"export_svg\", { path: DOC_PATH.replace(/\\.json$/, \".svg\") });"
+    "      });"
+    "    }"
+    "  }"
+    "  function wire() {"
+    "    wireProps();"
+    "    wireMixer();"
+    "    wireFileActions();"
     "  }"
     "  if (document.readyState === \"loading\") {"
     "    document.addEventListener(\"DOMContentLoaded\", wire);"
@@ -765,6 +911,26 @@ def _timeline_html(doc: Document) -> str:
     return "\n".join(lines)
 
 
+def _props_target(doc: Document, selection) -> Optional[object]:
+    """rung016: resolve the Properties inspector target for the current
+    selection — the first-selected placed instance, or None (the
+    document-level field set). A stale/invalid id degrades to the
+    document-level set instead of raising (deterministic re-render)."""
+    if selection is None:
+        return None
+    try:
+        ids = selection.selected_ids
+    except AttributeError:
+        return None
+    if not ids:
+        return None
+    try:
+        layer_index, depth = ids[0]
+        return doc.scene.layers[layer_index].slots[depth]
+    except (IndexError, KeyError, TypeError):
+        return None
+
+
 def surface_html(doc: Document, selection=None, active_tool: str = "selection") -> str:
     """Emit the editor surface HTML embedding the document's scene bundle.
 
@@ -959,8 +1125,21 @@ def surface_html(doc: Document, selection=None, active_tool: str = "selection") 
     # page script mirrors the Python commit semantics exactly — Enter
     # commits immediately, focus-out commits only when the text differs
     # from the canonical committed text, Esc reverts and never commits.
+    # rung016: Properties is selection-dependent (UI_SPEC layer-1 grammar,
+    # ticket amendment): with a non-empty selection the region renders the
+    # selected instance's field set (fields_for(PlacedInstance, doc) —
+    # including the rung013 name carrier); without one it stays the
+    # document-level set. The commit-data payload follows the same target.
     lines.append('<div id="props">')
-    for name, kind, value in fields_for(None, doc):
+    lines.append(
+        '<div class="file-actions">'
+        '<button id="doc-save">save</button>'
+        '<button id="doc-load">open</button>'
+        '<button id="svg-export">export svg</button>'
+        "</div>"
+    )
+    target = _props_target(doc, selection)
+    for name, kind, value in fields_for(target, doc):
         lines.append(
             '<label class="prop" data-kind="'
             + kind
@@ -976,10 +1155,14 @@ def surface_html(doc: Document, selection=None, active_tool: str = "selection") 
         )
     lines.append(
         '<script id="commit-data" type="application/json">'
-        + commit_payload(None, doc)
+        + commit_payload(target, doc)
         + "</script>"
     )
     lines.append('<script id="commit-rules">' + _COMMIT_RULES_JS + "</script>")
+    # rung016: the panel wiring (props commits, mixer/swatches, well
+    # toggle, save/open/export actions) — emitted after the commit rules
+    # it reads, through the same guarded bridge client.
+    lines.append('<script id="panel-wiring">' + PANEL_WIRING_JS + "</script>")
     # rung010: document save/load entrypoints. The canonical format text
     # (exactly what flashx_ir.persistence.save writes) rides as
     # document-data page-script JSON; the serialize button and the

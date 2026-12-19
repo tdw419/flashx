@@ -58,6 +58,7 @@ from dataclasses import dataclass, field
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from flashx_ir import Keyframe, LibrarySymbol, Timeline
+from flashx_ir.export_svg import export_svg as _export_svg
 from flashx_ir.persistence import canonical_text, load as _fx_load, save as _fx_save
 from flashx_ir.model import Document
 from flashx_shell import panels, timeline
@@ -113,6 +114,9 @@ class EditState:
     active_tool: str = "selection"
     selected: List[Tuple[int, int]] = field(default_factory=list)
     mixer: Dict[str, Any] = field(default_factory=panels.mixer_state)
+    # rung016: the active fill/stroke well the mixer/swatch commits target
+    # (rung009 commit rules). DEFAULTED field — fresh state stays "fill".
+    active_well: str = "fill"
     # rung014: the in-flight drag gesture (a rung006 DragState) between
     # tool_drag_begin / tool_drag_update / tool_drag_end. SIMPLEST
     # CORRECT design: the gesture rides the EditState (one EditState ==
@@ -498,16 +502,33 @@ def _h_mixer_set_alpha(doc: Document, args: Dict[str, Any], state: EditState):
 def _h_swatch_pick(doc: Document, args: Dict[str, Any], state: EditState):
     row = _int("swatch_pick", "row", args.get("row"))
     col = _int("swatch_pick", "col", args.get("col"))
-    well = args.get("well", "fill")
-    if not isinstance(well, str):
-        raise BridgeError("swatch_pick", f"well must be a str, got {well!r}")
+    # rung016: a swatch click without an explicit well applies to the
+    # EditState's active well (the rung009 well rules); an explicit well
+    # still wins and re-syncs the edit state.
+    well = args.get("well", state.active_well)
+    if not isinstance(well, str) or well not in ("fill", "stroke"):
+        raise BridgeError("swatch_pick", f"unknown well: {well!r}")
     before = (state.mixer["r"], state.mixer["g"], state.mixer["b"], state.mixer["active_well"])
     try:
         panels.apply_swatch(state.mixer, row, col, well)
     except IndexError as exc:
         raise BridgeError("swatch_pick", str(exc)) from exc
+    state.active_well = well
     after = (state.mixer["r"], state.mixer["g"], state.mixer["b"], state.mixer["active_well"])
     return doc, state, after != before
+
+
+def _h_well_select(doc: Document, args: Dict[str, Any], state: EditState):
+    """rung016: the fill/stroke well toggle — sets EditState.active_well
+    (and mirrors it into the mixer payload the surface reads)."""
+    well = args.get("well")
+    if not isinstance(well, str) or well not in ("fill", "stroke"):
+        raise BridgeError("well_select", f"well must be 'fill' or 'stroke', got {well!r}")
+    changed = state.active_well != well
+    state.active_well = well
+    if state.mixer.get("active_well") != well:
+        state.mixer["active_well"] = well
+    return doc, state, changed
 
 
 def _h_doc_save(doc: Document, args: Dict[str, Any], state: EditState):
@@ -524,6 +545,17 @@ def _h_doc_load(doc: Document, args: Dict[str, Any], state: EditState):
         raise BridgeError("doc_load", f"cannot load {path!r}: {exc}") from exc
     changed = canonical_text(loaded) != canonical_text(doc)
     return loaded, state, changed
+
+
+def _h_export_svg(doc: Document, args: Dict[str, Any], state: EditState):
+    """rung016: Export-SVG action — the rung002 byte-deterministic
+    exporter run on the CURRENT doc, written verbatim to path (no
+    native file dialogs; v1 fixed default path from the shell)."""
+    path = _str("export_svg", "path", args.get("path"))
+    svg = _export_svg(doc)
+    with open(path, "w", encoding="utf-8", newline="\n") as fh:
+        fh.write(svg)
+    return doc, state, False
 
 
 _HANDLERS: Dict[str, Callable] = {
@@ -543,8 +575,10 @@ _HANDLERS: Dict[str, Callable] = {
     "mixer_set_rgb": _h_mixer_set_rgb,
     "mixer_set_alpha": _h_mixer_set_alpha,
     "swatch_pick": _h_swatch_pick,
+    "well_select": _h_well_select,
     "doc_save": _h_doc_save,
     "doc_load": _h_doc_load,
+    "export_svg": _h_export_svg,
     "tool_drag_begin": _h_tool_drag_begin,
     "tool_drag_update": _h_tool_drag_update,
     "tool_drag_end": _h_tool_drag_end,

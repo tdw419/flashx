@@ -254,7 +254,10 @@ else:
     def test_fields_for_placed_instance_bbox_fields():
         # tri at translate(100, 20): outline bbox (10,10)-(90,80) shifted
         # -> stage bbox (110, 30)-(190, 100)
+        # rung016: the field set now LEADS with the rung013 name carrier
+        # (unnamed instance -> "").
         assert fields_for(_tri_doc().scene.layers[0].slots[1], _tri_doc()) == [
+            ("name", "text", ""),
             ("x", "number", 110.0),
             ("y", "number", 30.0),
             ("width", "number", 80.0),

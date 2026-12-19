@@ -573,7 +573,7 @@ else:
 
     # rung011: surface bytes changed (grid repair + #tween-canvas overlay
     # positioning) — recomputed via the docs/E2E_FIXTURE.md recipe.
-    _GOLDEN_SURFACE_SHA = "4cde406694ef359ddf3f8e7d741f9932069a2ed2dd883632b1b69e286f436234"  # rung015: timeline bar + timeline-wiring script join the surface chrome (docs/E2E_FIXTURE.md recipe)
+    _GOLDEN_SURFACE_SHA = "aa1280703af1b427f255c373a6876299771c85d1add3a71aa3e9c7cebd11c669"  # rung015: timeline bar + timeline-wiring script join the surface chrome (docs/E2E_FIXTURE.md recipe)
 
     # ------------------------------------------------------------------
     # (a) saved document JSON — exact bytes

@@ -89,6 +89,11 @@ else:
         "swatch_pick",
         "doc_save",
         "doc_load",
+        # rung016: the live panel commit wiring adds exactly two bridge
+        # commands — the fill/stroke well toggle and the Export-SVG action
+        # (the ticket contract; the rung012 handlers stay untouched).
+        "well_select",
+        "export_svg",
         "tool_drag_begin",
         "tool_drag_update",
         "tool_drag_end",

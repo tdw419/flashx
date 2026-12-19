@@ -33,7 +33,7 @@ import math
 import re
 from typing import Any, Dict, List, Optional, Tuple
 
-from flashx_ir.model import Color, Document, Shape
+from flashx_ir.model import Color, Document, PlacedInstance, Shape
 from flashx_shell.properties import fields_for
 
 __all__ = [
@@ -210,6 +210,11 @@ def _parse(kind: str, text: str) -> Optional[object]:
             return None
         h = m.group(1)
         return Color(r=int(h[0:2], 16), g=int(h[2:4], 16), b=int(h[4:6], 16))
+    if kind == "text":
+        # rung016: the PlacedInstance name field — the text itself is the
+        # value; empty text no-ops (an empty name is "absent", never an
+        # invented empty-string IR value).
+        return text if text else None
     return None
 
 
@@ -229,6 +234,8 @@ def _committed_value(kind: str, parsed: Any) -> Any:
     if kind == "color":
         c = parsed
         return f"#{c.r:02x}{c.g:02x}{c.b:02x}"
+    if kind == "text":
+        return str(parsed)
     return float(parsed)  # type: ignore[arg-type]
 
 
@@ -277,7 +284,16 @@ def _apply(state: PropertiesState, field: str, parsed: object) -> bool:
             return False
         setattr(target, attr, parsed)
         return True
-    # PlacedInstance: bbox-derived fields — refusing to invent state.
+    if isinstance(target, PlacedInstance):
+        # rung016: the name field is the one editable PlacedInstance
+        # attribute (rung013 author->compiler naming contract); the bbox-
+        # derived geometry fields stay read-only — refusing to invent a
+        # scaling transform.
+        if field == "name" and isinstance(parsed, str):
+            target.name = parsed
+            return True
+        return False
+    # Unknown target: refusing to invent state.
     return False
 
 
