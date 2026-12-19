@@ -156,16 +156,16 @@
       "opened": "2026-12-18T02:49:25.128950+00:00",
       "claimed_at": "2026-12-18T13:37:40.941412+00:00",
       "landed_at": "2026-12-18T13:44:22.241656+00:00",
-      "commit": "4b5d2a639c67"
+      "commit": "c7e5997"
     },
     "rung015": {
-      "status": "OPEN",
+      "status": "IN_PROGRESS",
       "title": "live timeline + playback wiring",
       "ticket": ".factory/tickets/rung015.md",
       "receipt": ".factory/receipts/rung015_RECEIPT.md",
-      "claimed_by": null,
+      "claimed_by": "flashx-builder",
       "opened": "2026-12-18T02:49:25.171790+00:00",
-      "claimed_at": null,
+      "claimed_at": "2026-12-19T01:03:43.095490+00:00",
       "landed_at": null,
       "commit": null
     },
