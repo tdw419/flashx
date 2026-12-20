@@ -333,6 +333,27 @@
       "claimed_at": "2026-12-20T13:32:43.289741+00:00",
       "landed_at": "2026-12-20T14:01:05.074462+00:00",
       "commit": "7e323158aca5"
+    },
+    "rung031": {
+      "status": "OPEN",
+      "title": "Structured AuthorError + check --json (AI self-correction loop)",
+      "ticket": ".factory/tickets/rung031.md",
+      "receipt": ".factory/receipts/rung031_RECEIPT.md",
+      "opened": "2026-12-20T14:20:00.000000+00:00"
+    },
+    "rung032": {
+      "status": "OPEN",
+      "title": "Author.scaffold(...) + Author.plan(...) (boilerplate + earliest error)",
+      "ticket": ".factory/tickets/rung032.md",
+      "receipt": ".factory/receipts/rung032_RECEIPT.md",
+      "opened": "2026-12-20T14:20:00.000000+00:00"
+    },
+    "rung033": {
+      "status": "OPEN",
+      "title": "Generated agent contract + --preview on check AND build",
+      "ticket": ".factory/tickets/rung033.md",
+      "receipt": ".factory/receipts/rung033_RECEIPT.md",
+      "opened": "2026-12-20T14:20:00.000000+00:00"
     }
   },
   "infra_notes": [],

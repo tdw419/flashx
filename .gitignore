@@ -1,2 +1,5 @@
 __pycache__/
 *.pyc
+
+# Hypothesis fuzzer cache (rung030 sweep — never track)
+.hypothesis/
