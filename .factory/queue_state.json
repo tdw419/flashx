@@ -280,15 +280,15 @@
       "commit": "6198cee5731b"
     },
     "rung026": {
-      "status": "IN_PROGRESS",
+      "status": "LANDED",
       "title": "grid() layout helper + Author.budget() capacity report & check --budget flag",
       "ticket": ".factory/tickets/rung026.md",
       "receipt": ".factory/receipts/rung026_RECEIPT.md",
       "claimed_by": "flashx-builder",
       "opened": "2026-12-20T04:50:02.000000+00:00",
       "claimed_at": "2026-12-20T08:30:43.806400+00:00",
-      "landed_at": null,
-      "commit": null
+      "landed_at": "2026-12-20T08:37:00.518378+00:00",
+      "commit": "9ab94e402daf"
     },
     "rung027": {
       "status": "OPEN",
