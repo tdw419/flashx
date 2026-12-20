@@ -245,6 +245,17 @@
       "claimed_at": null,
       "landed_at": null,
       "commit": null
+    },
+    "rung023": {
+      "status": "OPEN",
+      "title": "Compiler-cap parity: doc-total 32 widgets, POOL_CAP 1024, WIN_H=200 visible-window, assembler resolution (measured vs pixel_page_compile.py)",
+      "ticket": ".factory/tickets/rung023.md",
+      "receipt": ".factory/receipts/rung023_RECEIPT.md",
+      "claimed_by": null,
+      "opened": "2026-12-20T04:37:13.605891+00:00",
+      "claimed_at": null,
+      "landed_at": null,
+      "commit": null
     }
   },
   "infra_notes": [],

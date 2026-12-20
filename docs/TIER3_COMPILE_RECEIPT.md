@@ -51,3 +51,40 @@ format delta, exactly two options:
 - Optional flashx-side: export_pixel_page.py could probe debug AND
   release assembler paths (or accept FLASHX_GLYPH_ASSEMBLER env) so
   the dogfood live branch runs without a mirror. Additive, skip-free.
+
+## UPDATE 2026-12-20: Option A proven by execution (colors intact)
+
+The golden fixture compiled VERBATIM (all 24 colors, [r,g,b] ints)
+after applying Option A to a scratch COPY of pixel_page_compile.py —
+geometry_os_glyph repo untouched (their lane is mid-rung427; foreign
+dirty paths would poison their census). Proof: colored .rts.png
+(133,087 B) vs colorless (133,044 B); manifest shows widget_table_sha
+CHANGED, pool_sha IDENTICAL (text/actions untouched), 24 widgets /
+6 actions. Real assembler + real pixel_page.glyph used throughout.
+
+### The exact patch (apply to programs/pixel_page_compile.py:233-258)
+
+Replace:
+    color = w.get("color", "#ffffff")
+    r = int(color[1:3], 16)
+    g = int(color[3:5], 16)
+    b = int(color[5:7], 16)
+With:
+    color = w.get("color", "#ffffff")
+    if isinstance(color, (list, tuple)):
+        if len(color) != 3 or any((not isinstance(c, int)) or c < 0
+                                  or c > 255 for c in color):
+            raise SystemExit(
+                f"bad color {color!r}: expected [r, g, b] ints "
+                f"0-255 or '#rrggbb'")
+        rgb = list(color)
+    else:
+        rgb = [int(color[1:3], 16), int(color[3:5], 16),
+               int(color[5:7], 16)]
+And in the rec dict: "color": [r, g, b]  ->  "color": rgb
+
+Also verified against the compiler (relay audit, all four claims
+confirmed at exact lines): MAX_WIDGETS=32 is DOC-TOTAL (:248, table
+fixed 32*20) not per-page; POOL_CAP=1024 (:60/:253); MAX_CLR=8 (:71);
+WIN_H=200 (:75) — footer_band(16) at y=239..255 is off-screen under
+Author(255,255); real apps author at Author(255, 200).
