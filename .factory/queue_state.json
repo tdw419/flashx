@@ -313,15 +313,15 @@
       "commit": "842c424bad73"
     },
     "rung029": {
-      "status": "IN_PROGRESS",
+      "status": "LANDED",
       "title": "Deterministic ASCII visual layout previewer (src/flashx_author_preview.py) + CLI",
       "ticket": ".factory/tickets/rung029.md",
       "receipt": ".factory/receipts/rung029_RECEIPT.md",
       "claimed_by": "flashx-builder",
       "opened": "2026-12-20T04:50:05.000000+00:00",
       "claimed_at": "2026-12-20T11:07:43.081588+00:00",
-      "landed_at": null,
-      "commit": null
+      "landed_at": "2026-12-20T11:14:43.099581+00:00",
+      "commit": "4611b82108b5"
     }
   },
   "infra_notes": [],
