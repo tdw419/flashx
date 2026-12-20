@@ -168,7 +168,30 @@ _ACTION_RE = re.compile(r"^(page|api):[A-Za-z0-9_.-]+$")
 # emit-time ValueError family stays the contract)
 # ----------------------------------------------------------------------
 class AuthorError(ValueError):
-    """Base class: an authoring-time gate refused the document."""
+    """Base class: an authoring-time gate refused the document.
+
+    rung031: structured, keyword-only fields for the AI self-correction
+    loop — gate (which gate refused), constant (the named limit),
+    actual vs allowed (measured vs permitted) and fix (a minimal
+    remedy). All default to None; single-arg calls and the human
+    phrasing in str() are unchanged. When fix is set, str() appends
+    " (fix: ...)".
+    """
+
+    def __init__(self, *args, gate=None, constant=None, actual=None,
+                 allowed=None, fix=None):
+        super().__init__(*args)
+        self.gate = gate
+        self.constant = constant
+        self.actual = actual
+        self.allowed = allowed
+        self.fix = fix
+
+    def __str__(self):
+        base = super().__str__()
+        if self.fix:
+            return f"{base} (fix: {self.fix})"
+        return base
 
 
 class AuthorNamingError(AuthorError):
@@ -232,12 +255,16 @@ def _check_color(color) -> Optional[Color]:
         return None
     if not isinstance(color, (tuple, list)) or len(color) != 3:
         raise AuthorError(
-            f"color must be None or an (r, g, b) triple, got {color!r}"
+            f"color must be None or an (r, g, b) triple, got {color!r}",
+            gate="color",
+            fix="pass color=None or an (r, g, b) tuple of ints 0-255",
         )
     for ch in color:
         if not isinstance(ch, int) or isinstance(ch, bool) or not 0 <= ch <= 255:
             raise AuthorError(
-                f"color channels must be ints 0-255, got {color!r}"
+                f"color channels must be ints 0-255, got {color!r}",
+                gate="color",
+                fix="clamp every channel to an int in 0..255",
             )
     r, g, b = color
     return Color(r=r, g=g, b=b, a=255)
@@ -253,7 +280,9 @@ def _check_flow_args(items, gap) -> None:
     if (not isinstance(items, (list, tuple)) or not items):
         raise AuthorError(
             f"flow items must be a non-empty sequence of (w, h) int "
-            f"pairs, got {items!r}"
+            f"pairs, got {items!r}",
+            gate="flow",
+            fix="pass a non-empty sequence of (w, h) int pairs",
         )
     for item in items:
         if (not isinstance(item, (list, tuple)) or len(item) != 2
@@ -262,11 +291,15 @@ def _check_flow_args(items, gap) -> None:
                     for v in item
                 )):
             raise AuthorError(
-                f"flow items must be (w, h) int pairs, got {item!r}"
+                f"flow items must be (w, h) int pairs, got {item!r}",
+                gate="flow",
+                fix="pass (w, h) int pairs",
             )
     if not isinstance(gap, int) or isinstance(gap, bool) or gap < 0:
         raise AuthorError(
-            f"flow gap must be a non-negative int, got {gap!r}"
+            f"flow gap must be a non-negative int, got {gap!r}",
+            gate="flow",
+            fix="pass gap as a non-negative int",
         )
 
 
@@ -323,11 +356,15 @@ def grid(cols, rows, cell_w, cell_h, x, y,
     ):
         if not isinstance(value, int) or isinstance(value, bool):
             raise AuthorError(
-                f"grid {name} must be an int (not bool), got {value!r}"
+                f"grid {name} must be an int (not bool), got {value!r}",
+                gate="grid",
+                fix=f"pass {name} as an int (not bool)",
             )
         if minimum is not None and value < minimum:
             raise AuthorError(
-                f"grid {name} must be >= {minimum}, got {value!r}"
+                f"grid {name} must be >= {minimum}, got {value!r}",
+                gate="grid",
+                fix=f"pass {name} >= {minimum}",
             )
     rects: List[Tuple[int, int, int, int]] = []
     for r in range(rows):
@@ -394,19 +431,30 @@ class Page:
             raise AuthorNamingError(
                 f"widget type {wtype!r} unknown; accepted aliases: "
                 f"{sorted(PREFIX_BY_TYPE)} (or contract prefixes "
-                f"{sorted(TYPE_BY_PREFIX)})"
+                f"{sorted(TYPE_BY_PREFIX)})",
+                gate="naming",
+                fix="use one of the accepted aliases listed in this "
+                    "error, or a contract prefix",
             )
 
         # -- gate 1b: TEXT segment ------------------------------------
         if not isinstance(text, str) or not text:
-            raise AuthorNamingError(f"widget text must be a non-empty str, got {text!r}")
+            raise AuthorNamingError(
+                f"widget text must be a non-empty str, got {text!r}",
+                gate="naming",
+                fix="pass text as a non-empty ASCII str",
+            )
         if not text.isascii():
             raise AuthorNamingError(
-                f"widget text {text!r} must be ASCII (compiler embeds it verbatim)"
+                f"widget text {text!r} must be ASCII (compiler embeds it verbatim)",
+                gate="naming",
+                fix="use ASCII text only (the compiler embeds it verbatim)",
             )
         if "__" in text:
             raise AuthorNamingError(
-                f"widget text {text!r} must not contain '__' (contract separator)"
+                f"widget text {text!r} must not contain '__' (contract separator)",
+                gate="naming",
+                fix="remove '__' from the text (it is the contract separator)",
             )
 
         # -- gate 1c: action segment ----------------------------------
@@ -421,44 +469,74 @@ class Page:
                 raise AuthorNamingError(
                     f"widget type {wtype!r} requires an explicit action "
                     f"(tab/btn are the interactive surface; action=None "
-                    f"is only a default for static widget types)"
+                    f"is only a default for static widget types)",
+                    gate="naming",
+                    fix="pass an explicit action='page:<t>' or 'api:<e>' "
+                        "for tab/btn widgets",
                 )
             action = "page:" + self._own_page_target()
         if not isinstance(action, str) or not action:
-            raise AuthorNamingError(f"widget action must be a non-empty str, got {action!r}")
+            raise AuthorNamingError(
+                f"widget action must be a non-empty str, got {action!r}",
+                gate="naming",
+                fix="pass action as a non-empty str",
+            )
         if "__" in action:
             raise AuthorNamingError(
-                f"widget action {action!r} must not contain '__' (contract separator)"
+                f"widget action {action!r} must not contain '__' (contract separator)",
+                gate="naming",
+                fix="remove '__' from the action (it is the contract separator)",
             )
         if not _ACTION_RE.match(action):
             raise AuthorNamingError(
-                f"widget action {action!r} violates ^(page|api):[A-Za-z0-9_.-]+$"
+                f"widget action {action!r} violates ^(page|api):[A-Za-z0-9_.-]+$",
+                gate="naming",
+                fix="match ^(page|api):[A-Za-z0-9_.-]+$",
             )
 
         # -- gate 3: mailbox at call time ------------------------------
         if not isinstance(rect, (tuple, list)) or len(rect) != 4:
             raise AuthorMailboxError(
-                f"rect must be an (x, y, w, h) 4-tuple, got {rect!r}"
+                f"rect must be an (x, y, w, h) 4-tuple, got {rect!r}",
+                gate="mailbox",
+                fix="pass rect=(x, y, w, h) as four ints",
             )
         for v in rect:
             if not isinstance(v, int) or isinstance(v, bool):
-                raise AuthorMailboxError(f"rect values must be ints, got {rect!r}")
+                raise AuthorMailboxError(
+                    f"rect values must be ints, got {rect!r}",
+                    gate="mailbox",
+                    fix="pass rect values as ints (no bools)",
+                )
         x, y, w, h = rect
         if x < 0 or y < 0:
             raise AuthorMailboxError(
-                f"rect {rect!r}: negative origin (mailbox law: x, y >= 0)"
+                f"rect {rect!r}: negative origin (mailbox law: x, y >= 0)",
+                gate="mailbox",
+                fix="use x >= 0 and y >= 0",
             )
         if w <= 0 or h <= 0:
             raise AuthorMailboxError(
-                f"rect {rect!r}: degenerate size (mailbox law: w, h > 0)"
+                f"rect {rect!r}: degenerate size (mailbox law: w, h > 0)",
+                gate="mailbox",
+                fix="use w > 0 and h > 0",
             )
         if x + w > author.w or y + h > author.h:
             raise AuthorMailboxError(
-                f"rect {rect!r} exceeds Author({author.w}, {author.h}) bounds"
+                f"rect {rect!r} exceeds Author({author.w}, {author.h}) bounds",
+                gate="mailbox",
+                actual=(x + w, y + h),
+                allowed=(author.w, author.h),
+                fix="shrink the rect or enlarge the Author bounds",
             )
         if x + w > MAILBOX_MAX or y + h > MAILBOX_MAX:
             raise AuthorMailboxError(
-                f"rect {rect!r} exceeds the {MAILBOX_MAX} mailbox law"
+                f"rect {rect!r} exceeds the {MAILBOX_MAX} mailbox law",
+                gate="mailbox",
+                constant="MAILBOX_MAX",
+                actual=max(x + w, y + h),
+                allowed=MAILBOX_MAX,
+                fix=f"keep x + w and y + h within {MAILBOX_MAX}",
             )
 
         # -- gate 4: per-page AABB disjointness (built-in, call time) --
@@ -467,25 +545,42 @@ class Page:
                 raise AuthorGeometryError(
                     f"widget {text!r} rect {(x, y, w, h)!r} overlaps "
                     f"{existing.name!r} rect {existing.rect!r} on page {self.name!r} "
-                    f"(per-page disjointness gate)"
+                    f"(per-page disjointness gate)",
+                    gate="geometry",
+                    fix="move or resize one widget so the rects are disjoint",
                 )
 
         # -- gate 5: tenant caps (call time) ---------------------------
         if len(self.widgets) >= MAX_WIDGETS_PER_PAGE:
             raise AuthorCapError(
                 f"page {self.name!r} already holds {MAX_WIDGETS_PER_PAGE} widgets "
-                f"(cap {MAX_WIDGETS_PER_PAGE})"
+                f"(cap {MAX_WIDGETS_PER_PAGE})",
+                gate="caps",
+                constant="MAX_WIDGETS_PER_PAGE",
+                actual=len(self.widgets) + 1,
+                allowed=MAX_WIDGETS_PER_PAGE,
+                fix="remove widgets or split them across pages",
             )
         if action not in author._actions and len(author._actions) >= MAX_ACTIONS:
             raise AuthorCapError(
                 f"action {action!r} would exceed the {MAX_ACTIONS} distinct-action cap "
-                f"(document currently has {len(author._actions)})"
+                f"(document currently has {len(author._actions)})",
+                gate="caps",
+                constant="MAX_ACTIONS",
+                actual=len(author._actions) + 1,
+                allowed=MAX_ACTIONS,
+                fix="reuse an existing action instead of a new distinct one",
             )
         if (action.startswith("api:") and action not in author._api_endpoints
                 and len(author._api_endpoints) >= MAX_API_ENDPOINTS):
             raise AuthorCapError(
                 f"endpoint {action!r} would exceed the {MAX_API_ENDPOINTS} "
-                f"api: endpoint cap"
+                f"api: endpoint cap",
+                gate="caps",
+                constant="MAX_API_ENDPOINTS",
+                actual=len(author._api_endpoints) + 1,
+                allowed=MAX_API_ENDPOINTS,
+                fix="reuse an existing api: endpoint instead of a new one",
             )
 
         # -- gate 2: k-th DISTINCT first-tab rule ----------------------
@@ -498,7 +593,9 @@ class Page:
             if target in author._tab_targets:
                 raise AuthorPageError(
                     f"page {self.name!r}: first-tab target page:{target} is already "
-                    f"claimed by another page (k-th DISTINCT first-tab rule)"
+                    f"claimed by another page (k-th DISTINCT first-tab rule)",
+                    gate="page",
+                    fix="give this page a distinct first-tab target",
                 )
             self.first_tab_target = target
             author._tab_targets.add(target)
@@ -600,12 +697,16 @@ class Page:
                 or not all(isinstance(t, str) and t for t in tabs)):
             raise AuthorPageError(
                 f"nav_bar tabs must be a non-empty sequence of non-empty "
-                f"str labels, got {tabs!r}"
+                f"str labels, got {tabs!r}",
+                gate="page",
+                fix="pass tabs as a non-empty sequence of non-empty str labels",
             )
         if not isinstance(active, str) or active not in tabs:
             raise AuthorPageError(
                 f"nav_bar active {active!r} must be one of the tab "
-                f"labels {list(tabs)!r}"
+                f"labels {list(tabs)!r}",
+                gate="page",
+                fix="pass active as one of the tab labels",
             )
         if x_slots is None:
             slots = {
@@ -616,12 +717,16 @@ class Page:
             if not isinstance(x_slots, dict):
                 raise AuthorPageError(
                     f"nav_bar x_slots must be a {{label: x}} dict or "
-                    f"None, got {x_slots!r}"
+                    f"None, got {x_slots!r}",
+                    gate="page",
+                    fix="pass x_slots as a {label: x} dict or None",
                 )
             missing = [t for t in tabs if t not in x_slots]
             if missing:
                 raise AuthorPageError(
-                    f"nav_bar x_slots missing entries for labels {missing!r}"
+                    f"nav_bar x_slots missing entries for labels {missing!r}",
+                    gate="page",
+                    fix="add x_slots entries for every tab label",
                 )
             slots = {label: x_slots[label] for label in tabs}
 
@@ -631,7 +736,9 @@ class Page:
         # placed active tab, no claimed first_tab_target).
         if len(set(tabs)) != len(tabs):
             raise AuthorPageError(
-                f"nav_bar tabs contain duplicate labels: {list(tabs)!r}"
+                f"nav_bar tabs contain duplicate labels: {list(tabs)!r}",
+                gate="page",
+                fix="use distinct tab labels",
             )
         rects = {
             label: (slots[label], NAV_BAR_Y, NAV_TAB_W, NAV_BAR_H)
@@ -644,7 +751,11 @@ class Page:
                     or x + w > author.w or y + h > author.h):
                 raise AuthorMailboxError(
                     f"nav_bar slot for {label!r} {r!r} exceeds "
-                    f"Author({author.w}, {author.h}) bounds"
+                    f"Author({author.w}, {author.h}) bounds",
+                    gate="mailbox",
+                    actual=(x + w, y + h),
+                    allowed=(author.w, author.h),
+                    fix="shrink the nav bar slots or enlarge the Author bounds",
                 )
         labels = list(rects)
         for i in range(len(labels)):
@@ -653,7 +764,9 @@ class Page:
                     raise AuthorGeometryError(
                         f"nav_bar slots for {labels[i]!r} and "
                         f"{labels[j]!r} overlap ({rects[labels[i]]!r} vs "
-                        f"{rects[labels[j]]!r})"
+                        f"{rects[labels[j]]!r})",
+                        gate="geometry",
+                        fix="widen the x_slots spacing so tabs do not overlap",
                     )
         _check_color(active_color if active_color is not None else color)
         _check_color(sibling_color if sibling_color is not None else color)
@@ -686,13 +799,19 @@ class Page:
         if (not isinstance(height, int) or isinstance(height, bool)
                 or height <= 0):
             raise AuthorMailboxError(
-                f"footer_band height must be a positive int, got {height!r}"
+                f"footer_band height must be a positive int, got {height!r}",
+                gate="mailbox",
+                fix="pass height as a positive int",
             )
         y = author.h - height
         if y < 0:
             raise AuthorMailboxError(
                 f"footer_band height {height} exceeds Author({author.w}, "
-                f"{author.h}) bounds (mailbox law)"
+                f"{author.h}) bounds (mailbox law)",
+                gate="mailbox",
+                actual=height,
+                allowed=author.h,
+                fix="use a height that fits inside the Author bounds",
             )
         return (0, y, author.w, height)
 
@@ -703,11 +822,20 @@ class Author:
     def __init__(self, w: int, h: int, spatial_oracle=None):
         for label, v in (("w", w), ("h", h)):
             if not isinstance(v, int) or isinstance(v, bool):
-                raise AuthorMailboxError(f"Author {label} must be an int, got {v!r}")
+                raise AuthorMailboxError(
+                    f"Author {label} must be an int, got {v!r}",
+                    gate="mailbox",
+                    fix=f"pass Author {label} as an int",
+                )
             if not 0 < v <= MAILBOX_MAX:
                 raise AuthorMailboxError(
                     f"Author {label}={v} violates the {MAILBOX_MAX} mailbox law "
-                    f"(bounds must be 1..{MAILBOX_MAX})"
+                    f"(bounds must be 1..{MAILBOX_MAX})",
+                    gate="mailbox",
+                    constant="MAILBOX_MAX",
+                    actual=v,
+                    allowed=MAILBOX_MAX,
+                    fix=f"use a {label} in 1..{MAILBOX_MAX}",
                 )
         self.w = w
         self.h = h
@@ -729,16 +857,26 @@ class Author:
             if not callable(self._oracle_spec):
                 raise AuthorError(
                     f"spatial_oracle must be None, a callable, or a "
-                    f"'module:attr' string, got {self._oracle_spec!r}"
+                    f"'module:attr' string, got {self._oracle_spec!r}",
+                    gate="oracle",
+                    fix="pass None, a callable, or a 'module:attr' string",
                 )
 
     # ------------------------------------------------------------------
     def page(self, name: str) -> Page:
         """Create a page; the page law (distinct labels + first-tab rule) applies."""
         if not isinstance(name, str) or not name:
-            raise AuthorPageError(f"page name must be a non-empty str, got {name!r}")
+            raise AuthorPageError(
+                f"page name must be a non-empty str, got {name!r}",
+                gate="page",
+                fix="pass a non-empty str page name",
+            )
         if any(p.name == name for p in self.pages):
-            raise AuthorPageError(f"page label {name!r} already exists")
+            raise AuthorPageError(
+                f"page label {name!r} already exists",
+                gate="page",
+                fix="use a distinct page label",
+            )
         page = Page(self, name)
         self.pages.append(page)
         return page
@@ -754,17 +892,26 @@ class Author:
         mod_name, _, attr = spec.partition(":")
         if not mod_name or not attr:
             raise AuthorError(
-                f"FLASHX_SPATIAL_ORACLE must be 'module:attr', got {spec!r}"
+                f"FLASHX_SPATIAL_ORACLE must be 'module:attr', got {spec!r}",
+                gate="oracle",
+                fix="set FLASHX_SPATIAL_ORACLE to a 'module:attr' string",
             )
         try:
             mod = importlib.import_module(mod_name)
             fn = getattr(mod, attr)
         except (ImportError, AttributeError) as exc:
             raise AuthorError(
-                f"spatial oracle {spec!r} is configured but unloadable: {exc}"
+                f"spatial oracle {spec!r} is configured but unloadable: {exc}",
+                gate="oracle",
+                fix="install/import the oracle module and verify the "
+                    "attribute exists",
             ) from exc
         if not callable(fn):
-            raise AuthorError(f"spatial oracle {spec!r} is not callable")
+            raise AuthorError(
+                f"spatial oracle {spec!r} is not callable",
+                gate="oracle",
+                fix="make the oracle attribute callable",
+            )
         return fn
 
     # ------------------------------------------------------------------
@@ -832,7 +979,11 @@ class Author:
     def _run_gates(self) -> None:
         """Every gate, re-run over the finished document (write_spec leg)."""
         if not self.pages:
-            raise AuthorPageError("refusing to write a document with no pages")
+            raise AuthorPageError(
+                "refusing to write a document with no pages",
+                gate="page",
+                fix="call author.page(...) at least once before write_spec()",
+            )
 
         # gate 2: keyframe completeness is structural (one keyframe per
         # page); the k-th distinct first-tab rule was enforced at
@@ -844,7 +995,9 @@ class Author:
                     raise AuthorPageError(
                         f"pages {claimed[page.first_tab_target]!r} and "
                         f"{page.name!r} share first-tab target "
-                        f"page:{page.first_tab_target}"
+                        f"page:{page.first_tab_target}",
+                        gate="page",
+                        fix="give each page a distinct first-tab target",
                     )
                 claimed[page.first_tab_target] = page.name
 
@@ -856,7 +1009,10 @@ class Author:
                     if _overlap(rects[i], rects[j]):
                         raise AuthorGeometryError(
                             f"page {page.name!r}: widgets {i + 1} and {j + 1} "
-                            f"overlap ({rects[i]!r} vs {rects[j]!r})"
+                            f"overlap ({rects[i]!r} vs {rects[j]!r})",
+                            gate="geometry",
+                            fix="move or resize one widget so the rects "
+                                "are disjoint",
                         )
             oracle = self._oracle()
             if oracle is not None and rects:
@@ -867,16 +1023,31 @@ class Author:
             if len(page.widgets) > MAX_WIDGETS_PER_PAGE:
                 raise AuthorCapError(
                     f"page {page.name!r} holds {len(page.widgets)} widgets "
-                    f"(cap {MAX_WIDGETS_PER_PAGE})"
+                    f"(cap {MAX_WIDGETS_PER_PAGE})",
+                    gate="caps",
+                    constant="MAX_WIDGETS_PER_PAGE",
+                    actual=len(page.widgets),
+                    allowed=MAX_WIDGETS_PER_PAGE,
+                    fix="remove widgets or split them across pages",
                 )
         if len(self._actions) > MAX_ACTIONS:
             raise AuthorCapError(
-                f"{len(self._actions)} distinct actions exceed cap {MAX_ACTIONS}"
+                f"{len(self._actions)} distinct actions exceed cap {MAX_ACTIONS}",
+                gate="caps",
+                constant="MAX_ACTIONS",
+                actual=len(self._actions),
+                allowed=MAX_ACTIONS,
+                fix="reuse existing actions instead of new distinct ones",
             )
         if len(self._api_endpoints) > MAX_API_ENDPOINTS:
             raise AuthorCapError(
                 f"{len(self._api_endpoints)} api: endpoints exceed cap "
-                f"{MAX_API_ENDPOINTS}"
+                f"{MAX_API_ENDPOINTS}",
+                gate="caps",
+                constant="MAX_API_ENDPOINTS",
+                actual=len(self._api_endpoints),
+                allowed=MAX_API_ENDPOINTS,
+                fix="reuse existing api: endpoints instead of new ones",
             )
 
         # gate 5b (rung023): DOC-TOTAL widget cap. The compiler's widget
@@ -889,7 +1060,12 @@ class Author:
                 f"document holds {total_widgets} widgets across "
                 f"{len(self.pages)} pages (doc-total cap "
                 f"{MAX_WIDGETS_DOC_TOTAL}; the per-page cap "
-                f"{MAX_WIDGETS_PER_PAGE} also applies)"
+                f"{MAX_WIDGETS_PER_PAGE} also applies)",
+                gate="caps",
+                constant="MAX_WIDGETS_DOC_TOTAL",
+                actual=total_widgets,
+                allowed=MAX_WIDGETS_DOC_TOTAL,
+                fix="remove widgets or split the document across runs",
             )
 
         # gate 3b (rung023): visible-window law. Mailbox coords allow
@@ -906,7 +1082,12 @@ class Author:
                         f"(pixel_page_compile.py:75): mailbox coords allow "
                         f"0..{MAILBOX_MAX} but only y < {WIN_H} renders — "
                         f"content below y={WIN_H} compiles and then renders "
-                        f"off-screen"
+                        f"off-screen",
+                        gate="visible-window",
+                        constant="WIN_H" if y + h > WIN_H else "WIN_W",
+                        actual=y + h if y + h > WIN_H else x + w,
+                        allowed=WIN_H if y + h > WIN_H else WIN_W,
+                        fix=f"keep x + w <= {WIN_W} and y + h <= {WIN_H}",
                     )
 
         # gate 5c (rung023): compiler text-pool parity. The compiler's
@@ -921,7 +1102,12 @@ class Author:
                 f"document text pool is {pool_bytes} bytes, exceeding "
                 f"POOL_CAP={POOL_CAP} by {pool_bytes - POOL_CAP} bytes "
                 f"(all widget text + 'api:' endpoint names; "
-                f"pixel_page_compile.py:60/:253)"
+                f"pixel_page_compile.py:60/:253)",
+                gate="pool",
+                constant="POOL_CAP",
+                actual=pool_bytes,
+                allowed=POOL_CAP,
+                fix="shorten widget text or api: endpoint names",
             )
 
         # gate 5d (rung024): cross-page damage-clear cap. The compiler
@@ -934,7 +1120,13 @@ class Author:
                 raise AuthorClearRectError(
                     f"page {pi} ({self.pages[pi].name!r}): {count} clear "
                     f"rects from other pages exceed MAX_CLR={MAX_CLR} "
-                    f"(pixel_page_compile.py:297-309)"
+                    f"(pixel_page_compile.py:297-309)",
+                    gate="clear-rects",
+                    constant="MAX_CLR",
+                    actual=count,
+                    allowed=MAX_CLR,
+                    fix="align widget footprints across pages so fewer "
+                        "clear rects are needed",
                 )
 
         # gate 1 (write_spec leg): dangling page:<unknown> targets.
@@ -957,7 +1149,10 @@ class Author:
                     if target not in emitted_names:
                         raise AuthorTargetError(
                             f"widget {wd.name!r}: dangling target "
-                            f"page:{target} (defined pages: {sorted(emitted_names)})"
+                            f"page:{target} (defined pages: {sorted(emitted_names)})",
+                            gate="target",
+                            fix="point page:<t> at one of the defined "
+                                "pages listed in this error",
                         )
 
     # ------------------------------------------------------------------
@@ -998,7 +1193,47 @@ def _check(script_path, out=None,
            want_budget=False) -> Tuple[bool, str, Optional[dict]]:
     """Shared check engine (rung026): gates an authoring script.
 
-    Returns (ok, message, budget) — budget is None unless want_budget is
+    (rung031 keeps the (ok, message, budget) contract byte-for-byte;
+    _check_detailed adds the structured JSON verdict payload that
+    `check --json` prints.)
+    """
+    ok, message, budget, _info = _check_detailed(
+        script_path, out, want_budget
+    )
+    return ok, message, budget
+
+
+def _error_info(exc) -> dict:
+    """rung031: structured verdict fields for a failed check.
+
+    Non-AuthorError failures (SyntaxError in the script, missing
+    build(), wrong return type) report gate="script" — an AI parser
+    never falls back to prose on exit 1.
+    """
+    info = {
+        "ok": False,
+        "gate": "script",
+        "constant": None,
+        "actual": None,
+        "allowed": None,
+        "fix": None,
+        "error": str(exc),
+    }
+    if isinstance(exc, AuthorError):
+        info["gate"] = exc.gate or type(exc).__name__
+        info["constant"] = exc.constant
+        info["actual"] = exc.actual
+        info["allowed"] = exc.allowed
+        info["fix"] = exc.fix
+    return info
+
+
+def _check_detailed(script_path, out=None,
+                    want_budget=False) -> Tuple[bool, str,
+                                                Optional[dict], dict]:
+    """Shared check engine (rung026): gates an authoring script.
+
+    Returns (ok, message, budget, info) — budget is None unless want_budget is
     True AND the check succeeded; then it is author.budget(), the live
     capacity report for `check --budget`.
 
@@ -1020,7 +1255,14 @@ def _check(script_path, out=None,
             "_flashx_check_script", script_path
         )
         if script_spec is None or script_spec.loader is None:
-            return False, f"FAIL ScriptError: cannot load script {script_path!r}", None
+            return False, (
+                f"FAIL ScriptError: cannot load script {script_path!r}"
+            ), None, {
+                "ok": False, "gate": "script",
+                "constant": None, "actual": None, "allowed": None,
+                "fix": "pass the path of an existing Python file",
+                "error": f"cannot load script {script_path!r}",
+            }
         module = importlib.util.module_from_spec(script_spec)
         script_spec.loader.exec_module(module)
         build = getattr(module, "build", None)
@@ -1028,15 +1270,28 @@ def _check(script_path, out=None,
             return False, (
                 "FAIL ScriptError: script must define a module-level "
                 "build() returning an Author"
-            ), None
+            ), None, {
+                "ok": False, "gate": "script",
+                "constant": None, "actual": None, "allowed": None,
+                "fix": "define build() at module level returning an Author",
+                "error": ("script must define a module-level build() "
+                          "returning an Author"),
+            }
         author = build()
         if not isinstance(author, Author):
             return False, (
                 f"FAIL ScriptError: build() returned "
                 f"{type(author).__name__}, expected Author"
-            ), None
+            ), None, {
+                "ok": False, "gate": "script",
+                "constant": None, "actual": None, "allowed": None,
+                "fix": "make build() return an Author",
+                "error": (f"build() returned {type(author).__name__}, "
+                          f"expected Author"),
+            }
     except Exception as exc:
-        return False, f"FAIL {type(exc).__name__}: {exc}", None
+        return False, f"FAIL {type(exc).__name__}: {exc}", None, \
+            _error_info(exc)
 
     handle_fd, tmp_path = tempfile.mkstemp(
         prefix="flashx_check_", suffix=".json"
@@ -1047,7 +1302,8 @@ def _check(script_path, out=None,
         with open(tmp_path, "rb") as handle:
             spec_bytes = handle.read()
     except Exception as exc:
-        return False, f"FAIL {type(exc).__name__}: {exc}", None
+        return False, f"FAIL {type(exc).__name__}: {exc}", None, \
+            _error_info(exc)
     finally:
         if os.path.exists(tmp_path):
             os.unlink(tmp_path)
@@ -1058,7 +1314,10 @@ def _check(script_path, out=None,
     pages = len(author.pages)
     widgets = sum(len(page.widgets) for page in author.pages)
     budget = author.budget() if want_budget else None
-    return True, f"OK {pages}/{widgets}", budget
+    info = {"ok": True, "pages": pages, "widgets": widgets}
+    if budget is not None:
+        info["budget"] = budget
+    return True, f"OK {pages}/{widgets}", budget, info
 
 
 def _compile_rts(spec_path, out_path) -> str:
@@ -1163,6 +1422,11 @@ def main(argv=None) -> int:
         help="after a successful check, print a second line with the "
              "deterministic JSON capacity report (author.budget())",
     )
+    parser_check.add_argument(
+        "--json", action="store_true",
+        help="emit a structured JSON verdict on stdout in BOTH outcomes "
+             "(rung031: an AI parser never falls back to prose on exit 1)",
+    )
     parser_describe = subparsers.add_parser(
         "describe",
         help="print the live authoring contract (limits, prefixes)",
@@ -1184,12 +1448,18 @@ def main(argv=None) -> int:
     )
     args = parser.parse_args(argv)
     if args.command == "check":
-        ok, message, budget = _check(
+        ok, message, budget, info = _check_detailed(
             args.script, out=args.out, want_budget=args.budget
         )
-        print(message)
-        if ok and args.budget:
-            print(json.dumps(budget, sort_keys=True))
+        if args.json:
+            payload = dict(info)
+            if ok and args.budget and budget is not None:
+                payload["budget"] = budget
+            print(json.dumps(payload, sort_keys=True))
+        else:
+            print(message)
+            if ok and args.budget:
+                print(json.dumps(budget, sort_keys=True))
         return 0 if ok else 1
     if args.command == "describe":
         contract = describe_contract()
