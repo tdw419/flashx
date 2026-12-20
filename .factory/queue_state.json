@@ -335,13 +335,15 @@
       "commit": "7e323158aca5"
     },
     "rung031": {
-      "status": "IN_PROGRESS",
+      "status": "LANDED",
       "title": "Structured AuthorError + check --json (AI self-correction loop)",
       "ticket": ".factory/tickets/rung031.md",
       "receipt": ".factory/receipts/rung031_RECEIPT.md",
       "opened": "2026-12-20T14:20:00.000000+00:00",
       "claimed_by": "flashx-builder",
-      "claimed_at": "2026-12-20T21:40:43.174913+00:00"
+      "claimed_at": "2026-12-20T21:40:43.174913+00:00",
+      "landed_at": "2026-12-20T21:53:26.184105+00:00",
+      "commit": "15d855bb0370"
     },
     "rung032": {
       "status": "OPEN",
