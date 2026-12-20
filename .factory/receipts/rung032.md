@@ -31,3 +31,12 @@ pytest -q
 ## What this does NOT prove (proof-limiting section)
 - Worktree-gated tests only; no live comparison against the original application (clean-room: this builder context has no reference access; side-by-side verification is an operator pass).
 - Perceptual/visual quality is not measured by pytest; visual rungs need the SSIM+pixel-diff pass before milestone promotion.
+
+## Semantic review addendum (2026-12-20, operator audit)
+
+PASS, verified live: scaffold(['status','zones','log']) creates the
+3-page skeleton with tabs above the 200 line (default dims
+Author(255, WIN_H=200) confirmed at src/flashx_author.py:967), plan()
+present (:933), 8 rung032 tests green. Incidental gate proof: a
+duplicate a.page('status') after scaffold correctly raised
+AuthorPageError with a fix hint. Status: SEMANTIC-REVIEWED.
