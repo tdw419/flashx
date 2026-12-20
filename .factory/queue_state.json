@@ -214,13 +214,13 @@
       "commit": "520f5d7006d5"
     },
     "rung020": {
-      "status": "OPEN",
+      "status": "IN_PROGRESS",
       "title": "Tier 2: nav_bar fixed-slot helper, static-widget default action, flow layout (dogfood-friction track)",
       "ticket": ".factory/tickets/rung020.md",
       "receipt": ".factory/receipts/rung020_RECEIPT.md",
-      "claimed_by": null,
+      "claimed_by": "flashx-builder",
       "opened": "2026-12-20T02:05:15.928466+00:00",
-      "claimed_at": null,
+      "claimed_at": "2026-12-20T02:29:43.038877+00:00",
       "landed_at": null,
       "commit": null
     }
