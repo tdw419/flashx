@@ -39,7 +39,7 @@ Ladder (digest watches `- Rung` status lines in this file):
 Gray zone (explicit future rungs, not rot): SWF6 emitter over a documented
 subset; ActionScript panel; legacy document interop.
 
-## Arc 1 — interactive shell (R011-R015, chartered 2026-12-17)
+## Arc 1 — interactive shell (R011-R016, chartered 2026-12-17)
 
 Semantic review of the R001-R010 landing caught two headless-invisible
 layout defects in surface.py (verified against code: grid cell
@@ -52,7 +52,8 @@ golden-master update per docs/E2E_FIXTURE.md. Then live wiring:
   panels col3 rows 1/4; tween-canvas position:absolute) + CLI document
   loading in app.py + golden-master refresh. Status: LANDED
 - Rung R012: WebKit6 UserContentManager JS<->Python command/state
-  bridge + live re-render loop. Status: IN_PROGRESS
+  bridge + live re-render loop (receipt: .factory/receipts/rung012.md).
+  Status: LANDED
 - Rung R013: pixel_page bridge — IR -> pixel_page_spec.json ->
   existing pixel_page_compile.py + glyph_assemble_words -> <name>.rts.png
   (chartered 2026-12-17 from Jericho's rts.png request; Geometry OS
@@ -60,11 +61,129 @@ golden-master update per docs/E2E_FIXTURE.md. Then live wiring:
   clean-room law untouched). LANDED a95254f (2026-12-18, operator landing
   on Jericho GO while rung012 held tick.lock; smoke .rts.png compiled).
 - Rung R014: live stage pointer/keyboard wiring (tool select, draw,
-  click/shift/marquee select, handle drag). Status: QUEUED
+  click/shift/marquee select, handle drag; receipt:
+  .factory/receipts/rung014.md). Status: LANDED
 - Rung R015: live timeline + playback wiring (F5/F6/F7, scrub,
-  play/stop tween loop, layer eye/lock/add/rename). Status: QUEUED
+  play/stop tween loop, layer eye/lock/add/rename; receipt:
+  .factory/receipts/rung015.md). Status: LANDED
 - Rung R016: live panel commit wiring (Properties, Mixer/Swatches ->
-  IR mutation) + Save/Open/Export actions. Status: QUEUED
+  IR mutation) + Save/Open/Export actions (receipt:
+  .factory/receipts/rung016.md). Status: LANDED
+
+## Arc 1.5 & Arc 2 — AI authoring SDK, compiler parity & visual preview (R017-R029)
+
+All rungs below verified against `.factory/receipts/rung017.md` through
+`.factory/receipts/rung029.md` (batch `SEMANTIC-REVIEWED` through R029):
+
+- Rung R017: Arc 1.5 dogfood hardening (receipt:
+  .factory/receipts/rung017.md). Status: LANDED
+- Rung R018: flashx_author.py AI-friendly authoring SDK Tier 1 per
+  docs/AUTHOR_SDK_SPEC.md (receipt: .factory/receipts/rung018.md).
+  Status: LANDED
+- Rung R019: Arc 2 dogfood — zone_manager-style fixture rebuilt through
+  flashx_author (receipt: .factory/receipts/rung019.md). Status: LANDED
+- Rung R020: Tier 2 nav_bar fixed-slot helper, static-widget default
+  action, and flow layout (receipt: .factory/receipts/rung020.md).
+  Status: LANDED
+- Rung R021: flashx_author check CLI + AUTHOR_SDK_EXAMPLES packaging
+  (receipt: .factory/receipts/rung021.md). Status: LANDED
+- Rung R022: Author-bounds pre-check hygiene — nav_bar fast-fail vs
+  author w/h (receipt: .factory/receipts/rung022.md). Status: LANDED
+- Rung R023: Compiler-cap parity — doc-total 32 widgets, POOL_CAP 1024,
+  WIN_H=200 visible-window, assembler resolution (receipt:
+  .factory/receipts/rung023.md). Status: LANDED
+- Rung R024: MAX_CLR=8 cross-page damage-clear gate for 100% compiler
+  parity with pixel_page_compile.py (receipt:
+  .factory/receipts/rung024.md). Status: LANDED
+- Rung R025: flashx_author CLI build (.rts.png one-command wrapper) +
+  describe (--json live gate introspection; receipt:
+  .factory/receipts/rung025.md). Status: LANDED
+- Rung R026: grid() layout helper + Author.budget() capacity report &
+  check --budget flag (receipt: .factory/receipts/rung026.md).
+  Status: LANDED
+- Rung R027: Declarative JSON blueprint loader
+  (src/flashx_author_blueprint.py) routed through canonical flashx_author
+  gates (receipt: .factory/receipts/rung027.md). Status: LANDED
+- Rung R028: Runnable examples/ showcase apps (zone_manager,
+  system_monitor, JSON blueprint parity; receipt:
+  .factory/receipts/rung028.md). Status: LANDED
+- Rung R029: Deterministic ASCII visual layout previewer
+  (src/flashx_author_preview.py) + CLI (receipt:
+  .factory/receipts/rung029.md). Status: LANDED
+
+## Arc 5 — Hypothesis differential fuzzing & hardening (R030-R034, chartered 2026-12-20; executes first)
+
+Harden the authoring SDK, blueprint loader, IR persistence, and compiler
+parity before expanding surface area. All fuzz artifacts stay in OS
+temp/scratch (never committed). Execution order: Arc 5 -> Arc 3 -> Arc 4
+(Arc 6 Gray Zone stays parked until Arcs 3-5 land).
+
+- Rung R030: Hypothesis differential compiler fuzzer — generate random
+  valid flashx_author/blueprint documents and assert byte-stable
+  pixel_page_compile.py --verify and --census parity as separate runs
+  (scratch/temp only, zero leftover artifacts). Status: PLANNED
+- Rung R031: Property-based round-trip fuzzing for Document <-> JSON
+  persistence and Blueprint <-> Author <-> pixel_page_spec equivalence.
+  Status: PLANNED
+- Rung R032: Property-based determinism & geometry invariants for
+  export_svg, export_bundle, and placed_bbox transforms under arbitrary
+  layer/keyframe/matrix trees. Status: PLANNED
+- Rung R033: Gate atomicity & negative-property fuzzer — prove invalid
+  widget counts (>32), pool overflow (>1024 B), CLR overflow (>8), OOB
+  rects, and disallowed actions fail closed before emitting sidecars.
+  Status: PLANNED
+- Rung R034: Coverage-branch hardening pass (pytest-cov) closing
+  untested error and edge paths uncovered across flashx_author,
+  flashx_author_blueprint, and flashx_author_preview. Status: PLANNED
+
+## Arc 3 — Bidirectional GUI <-> AI bridge (R035-R040, chartered 2026-12-20)
+
+- Rung R035: Decompiler — convert pixel_page_spec.json back into a
+  valid flashx_author_blueprint.json with byte-stable re-export parity.
+  Status: PLANNED
+- Rung R036: IR decompiler — extract flashx_author_blueprint.json from a
+  flashx_ir.Document so human-edited shell scenes round-trip into AI
+  blueprints. Status: PLANNED
+- Rung R037: Safe-frame overlay (256x200 / 240x200 pixel-page guide) in
+  flashx_shell stage renderer with deterministic golden-master coverage.
+  Status: PLANNED
+- Rung R038: Live Author.budget() capacity indicator widget in
+  flashx_shell status/properties chrome (widgets/32, pool/1024, clr/8).
+  Status: PLANNED
+- Rung R039: One-click Export -> .rts.png + live ASCII preview hook in
+  flashx_shell bridge routed through canonical flashx_author gates.
+  Status: PLANNED
+- Rung R040: End-to-end GUI <-> AI round-trip integration test (edit in
+  shell -> blueprint -> Author -> pixel_page_spec -> .rts.png --verify
+  and --census separate passes). Status: PLANNED
+
+## Arc 4 — Geometry OS .rts.png app catalog (R041-R046, chartered 2026-12-20)
+
+Each catalog app ships Python + JSON blueprint + deterministic ASCII
+preview + Author.budget() proof + separate --verify/--census compile
+receipt in scratch.
+
+- Rung R041: examples/file_browser (.rts.png read-only directory/file
+  inspector tile within 32-widget, 1024 B pool, clr_counts=0 envelope).
+  Status: PLANNED
+- Rung R042: examples/process_monitor (.rts.png tabbed CPU/tile/box
+  monitor aligning with SYSMON_FX wire envelope). Status: PLANNED
+- Rung R043: examples/glyph_inspector (.rts.png widget-table & Hilbert
+  manifest inspector precursor for self-editing). Status: PLANNED
+- Rung R044: examples/network_status (.rts.png read-only loopback
+  endpoint & interface monitor). Status: PLANNED
+- Rung R045: examples/audio_mixer (.rts.png 4-channel control surface
+  within 256x200 click-coordinate envelope). Status: PLANNED
+- Rung R046: examples/palette_studio (.rts.png 24-bit RGB swatch &
+  contrast previewer exercising RGB emitter forwarding). Status: PLANNED
+
+## Arc 6 — Gray Zone (PARKED until Arcs 3-5 land)
+
+Parked explicitly per operator governance (do not synthesize rungs until
+Arcs 3-5 are LANDED and operator authorizes activation): undo/redo
+command stack in flashx_shell, z-order/copy-paste/duplicate tools, SWF6
+binary emitter over a documented IR subset, ActionScript panel, legacy
+document interop.
 
 Every rung: builder = harness_first two-tier harness (tools/lane_builder.py);
 verify = pytest; receipt in .factory/receipts/<rung>.md. Clean-room law is
