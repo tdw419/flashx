@@ -50,3 +50,45 @@ Grammar first, chrome last. Rungs land RED->GREEN->receipt. See
 Shared fixture documents opened in original and clone; byte diffs of
 emitted artifacts; e2e assertions for every interaction-grammar rule;
 SSIM paired with raw pixel diffs for visual checks.
+
+## Status
+
+23 rungs registered, 21 landed and semantic-reviewed through an
+autonomous builder lane (see `.factory/` for the full provenance:
+tickets, receipts, decision log). Editor shell + IR + deterministic
+SVG/HTML5 exporters landed; the AI-friendly authoring layer is the
+current frontier.
+
+## flashx_author — the AI-friendly authoring SDK
+
+Authoring a pixel-page UI is a few lines of Python with invalid
+documents made unrepresentable (naming, page, mailbox, geometry, cap,
+and color gates run at author time):
+
+```python
+from flashx_author import Author
+
+def build():
+    a = Author(255, 200)          # visible window is 256x200
+    for name in ("status", "zones", "log"):
+        p = a.page(name)
+        p.nav_bar(tabs=["status", "zones", "log"], active=name)
+        p.widget("hdr", name.upper() + " PANEL", rect=(8, 30, 240, 18),
+                 color=(25, 42, 86))
+    return a
+```
+
+Save as `my_app.py` and validate — every gate (naming, page law,
+mailbox, geometry, caps, color) runs at author time, so an invalid
+document cannot be written:
+
+```
+$ python3 -m flashx_author check my_app.py --out my_app.json
+OK 3/12
+```
+
+The spec compiles to a self-contained `.rts.png` via the geometry_os
+toolchain (`flashx_ir.export_pixel_page.compile_rts`) — a 4096x4096
+RGBA image carrying the widget table, string pool, and glyph program.
+See `docs/AUTHOR_SDK_SPEC.md`, `docs/AUTHOR_SDK_EXAMPLES.md`, and
+`docs/TIER3_COMPILE_RECEIPT.md` for the compile chain and receipts.
