@@ -256,6 +256,72 @@
       "claimed_at": null,
       "landed_at": null,
       "commit": null
+    },
+    "rung024": {
+      "status": "OPEN",
+      "title": "MAX_CLR=8 cross-page damage-clear gate (100% compiler-crash parity with pixel_page_compile.py)",
+      "ticket": ".factory/tickets/rung024.md",
+      "receipt": ".factory/receipts/rung024_RECEIPT.md",
+      "claimed_by": null,
+      "opened": "2026-12-20T04:50:00.000000+00:00",
+      "claimed_at": null,
+      "landed_at": null,
+      "commit": null
+    },
+    "rung025": {
+      "status": "OPEN",
+      "title": "flashx_author CLI: build (.rts.png one-command wrapper) + describe (--json live gate introspection)",
+      "ticket": ".factory/tickets/rung025.md",
+      "receipt": ".factory/receipts/rung025_RECEIPT.md",
+      "claimed_by": null,
+      "opened": "2026-12-20T04:50:01.000000+00:00",
+      "claimed_at": null,
+      "landed_at": null,
+      "commit": null
+    },
+    "rung026": {
+      "status": "OPEN",
+      "title": "grid() layout helper + Author.budget() capacity report & check --budget flag",
+      "ticket": ".factory/tickets/rung026.md",
+      "receipt": ".factory/receipts/rung026_RECEIPT.md",
+      "claimed_by": null,
+      "opened": "2026-12-20T04:50:02.000000+00:00",
+      "claimed_at": null,
+      "landed_at": null,
+      "commit": null
+    },
+    "rung027": {
+      "status": "OPEN",
+      "title": "Declarative JSON blueprint loader (src/flashx_author_blueprint.py) routed through canonical flashx_author gates",
+      "ticket": ".factory/tickets/rung027.md",
+      "receipt": ".factory/receipts/rung027_RECEIPT.md",
+      "claimed_by": null,
+      "opened": "2026-12-20T04:50:03.000000+00:00",
+      "claimed_at": null,
+      "landed_at": null,
+      "commit": null
+    },
+    "rung028": {
+      "status": "OPEN",
+      "title": "Runnable examples/ showcase apps (zone_manager, system_monitor, JSON blueprint parity) + verification suite",
+      "ticket": ".factory/tickets/rung028.md",
+      "receipt": ".factory/receipts/rung028_RECEIPT.md",
+      "claimed_by": null,
+      "opened": "2026-12-20T04:50:04.000000+00:00",
+      "claimed_at": null,
+      "landed_at": null,
+      "commit": null
+    },
+    "rung029": {
+      "status": "OPEN",
+      "title": "Deterministic ASCII visual layout previewer (src/flashx_author_preview.py) + CLI",
+      "ticket": ".factory/tickets/rung029.md",
+      "receipt": ".factory/receipts/rung029_RECEIPT.md",
+      "claimed_by": null,
+      "opened": "2026-12-20T04:50:05.000000+00:00",
+      "claimed_at": null,
+      "landed_at": null,
+      "commit": null
     }
   },
   "infra_notes": [],
