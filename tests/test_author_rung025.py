@@ -116,11 +116,16 @@ def build():
         }
 
     def _leftover_temp_specs():
-        """Every flashx_* temp spec file still in the system temp dir."""
+        """Temp spec files OUR OWN SDK leaked (flashx_build_/flashx_check_
+        prefixes from build_rts()/check()). Scoping to those prefixes keeps
+        the teardown assertions hermetic: an unrelated flashx_*.json in the
+        host tempdir (e.g. flashx_shell_probe.json from the shell-probe
+        suite) must not fail them."""
         tmpdir = tempfile.gettempdir()
         return [
             name for name in os.listdir(tmpdir)
-            if name.startswith("flashx_") and name.endswith(".json")
+            if name.startswith(("flashx_build_", "flashx_check_"))
+            and name.endswith(".json")
         ]
 
     # ------------------------------------------------------------------

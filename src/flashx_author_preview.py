@@ -101,8 +101,9 @@ def _draw_widget(grid: List[List[str]], widget: dict, cols: int, rows: int,
         grid[y0][x1] = "+"
         grid[y1][x0] = "+"
         grid[y1][x1] = "+"
-        # interior starts at (y0+1, x0+2) and must stop before x1
-        avail = x1 - (x0 + 2) + 1
+        # interior starts at (y0+1, x0+2) and must stop BEFORE x1 so the
+        # right border '|' survives (relay nit: labels spilled onto it)
+        avail = x1 - (x0 + 2)
         label = f"[{badge}] {text}"[:max(0, avail)].rstrip()
         if len(label) >= 3:
             _place_text(grid, y0 + 1, x0 + 2, label)
