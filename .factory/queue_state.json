@@ -236,15 +236,15 @@
       "commit": "2cbd73e522a6"
     },
     "rung022": {
-      "status": "IN_PROGRESS",
+      "status": "LANDED",
       "title": "Author-bounds pre-check hygiene (nav_bar fast-fail vs author w/h, relay backlog nit)",
       "ticket": ".factory/tickets/rung022.md",
       "receipt": ".factory/receipts/rung022_RECEIPT.md",
       "claimed_by": "flashx-builder",
       "opened": "2026-12-20T04:22:45.388220+00:00",
       "claimed_at": "2026-12-20T05:05:43.123628+00:00",
-      "landed_at": null,
-      "commit": null
+      "landed_at": "2026-12-20T05:08:25.050218+00:00",
+      "commit": "b526f53a9a77"
     },
     "rung023": {
       "status": "OPEN",
