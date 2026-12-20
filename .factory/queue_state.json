@@ -302,15 +302,15 @@
       "commit": "2a85c73ae7b0"
     },
     "rung028": {
-      "status": "IN_PROGRESS",
+      "status": "LANDED",
       "title": "Runnable examples/ showcase apps (zone_manager, system_monitor, JSON blueprint parity) + verification suite",
       "ticket": ".factory/tickets/rung028.md",
       "receipt": ".factory/receipts/rung028_RECEIPT.md",
       "claimed_by": "flashx-builder",
       "opened": "2026-12-20T04:50:04.000000+00:00",
       "claimed_at": "2026-12-20T10:15:43.124930+00:00",
-      "landed_at": null,
-      "commit": null
+      "landed_at": "2026-12-20T10:22:17.048639+00:00",
+      "commit": "842c424bad73"
     },
     "rung029": {
       "status": "OPEN",
