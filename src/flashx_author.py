@@ -300,6 +300,10 @@ class Page:
             )
 
         # -- gate 2: k-th DISTINCT first-tab rule ----------------------
+        # validate color FIRST: a failing gate must leave no residue
+        # (validation-before-mutation; a bad first-tab color used to
+        # leave the target permanently claimed on author._tab_targets).
+        color_obj = _check_color(color)
         if prefix == "tab" and action.startswith("page:") and self.first_tab_target is None:
             target = action[len("page:"):]
             if target in author._tab_targets:
@@ -312,7 +316,6 @@ class Page:
 
         # -- build the contract name + IR placement --------------------
         name = f"{prefix}__{text}__{action.replace(':', '_', 1)}"
-        color_obj = _check_color(color)
         sym_name = f"ax_w{author._sym_seq}"
         author._sym_seq += 1
         author._doc.scene.library[sym_name] = LibrarySymbol(

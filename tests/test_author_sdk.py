@@ -45,6 +45,7 @@ else:
         MAX_WIDGETS_PER_PAGE,
         Author,
         AuthorCapError,
+        AuthorError,
         AuthorGeometryError,
         AuthorMailboxError,
         AuthorNamingError,
@@ -302,6 +303,31 @@ else:
         with pytest.raises(AuthorGeometryError):
             p.widget("tab", text="B", action="page:b", rect=(8, 8, 60, 40))
 
+    def test_geometry_oracle_hook_callable_invoked_with_rects(tmp_path):
+        """A callable hook IS invoked at write_spec time with the page's
+        rects — proves the non-None hook path, not just acceptance."""
+        calls = []
+
+        def spy_oracle(rects):
+            calls.append(list(rects))
+
+        a = Author(255, 255, spatial_oracle=spy_oracle)
+        p = a.page("P1")
+        p.widget("tab", text="A", action="page:a", rect=(8, 8, 60, 40))
+        p.widget("btn", text="B", action="api:ping", rect=(8, 52, 60, 24))
+        a.write_spec(tmp_path / "spec.json")
+        assert calls == [[(8, 8, 60, 40), (8, 52, 60, 24)]]
+
+        # a REJECTING callable hook must fail write_spec (gate stays loud)
+        def rejecting_oracle(rects):
+            raise AuthorGeometryError("oracle rejects")
+
+        b = Author(255, 255, spatial_oracle=rejecting_oracle)
+        q = b.page("P1")
+        q.widget("tab", text="A", action="page:a", rect=(8, 8, 60, 40))
+        with pytest.raises(AuthorGeometryError):
+            b.write_spec(tmp_path / "spec2.json")
+
     # ------------------------------------------------------------------
     # gate 5 — tenant caps
     # ------------------------------------------------------------------
@@ -363,15 +389,34 @@ else:
             a.write_spec(tmp_path / "spec.json")
 
     def test_write_spec_accepts_fallback_page_names(tmp_path):
-        """An UNNAMED page (no first tab) is reachable as pageN fallback."""
+        """An UNNAMED page (no first tab) is reachable as pageN fallback.
+
+        p2 must hold NO tab at all — a tab with action page:page2 would
+        become p2.first_tab_target and the test would prove nothing."""
         a = Author(255, 255)
         p1 = a.page("P1")
         p1.widget("tab", text="T", action="page:real", rect=(8, 8, 48, 20))
         p2 = a.page("P2")
-        p2.widget("tab", text="G", action="page:page2", rect=(8, 8, 48, 20))
+        p2.widget("btn", text="G", action="api:ping", rect=(8, 8, 48, 20))
         text = a.write_spec(tmp_path / "spec.json")
         spec = json.loads(text)
         assert [p["name"] for p in spec["pages"]] == ["real", "page2"]
+
+    def test_first_tab_color_failure_leaves_no_residue():
+        """A failing gate on a would-be first tab must not claim the
+        target (validation-before-mutation): after the AuthorColorError
+        the target is unclaimed and a valid retry succeeds."""
+        a = Author(255, 255)
+        p1 = a.page("P1")
+        p1.widget("tab", text="T", action="page:real", rect=(8, 8, 48, 20))
+        p2 = a.page("P2")
+        with pytest.raises(AuthorError):
+            p2.widget("tab", text="X", action="page:other",
+                      rect=(8, 8, 48, 20), color=(999, 0, 0))
+        assert p2.first_tab_target is None
+        assert "other" not in a._tab_targets
+        p2.widget("tab", text="X", action="page:other", rect=(8, 8, 48, 20))
+        assert p2.first_tab_target == "other"
 
     # ------------------------------------------------------------------
     # golden master — SDK bytes == hand-built bytes
