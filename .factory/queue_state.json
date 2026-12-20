@@ -247,13 +247,13 @@
       "commit": "b526f53a9a77"
     },
     "rung023": {
-      "status": "OPEN",
+      "status": "IN_PROGRESS",
       "title": "Compiler-cap parity: doc-total 32 widgets, POOL_CAP 1024, WIN_H=200 visible-window, assembler resolution (measured vs pixel_page_compile.py)",
       "ticket": ".factory/tickets/rung023.md",
       "receipt": ".factory/receipts/rung023_RECEIPT.md",
-      "claimed_by": null,
+      "claimed_by": "flashx-builder",
       "opened": "2026-12-20T04:37:13.605891+00:00",
-      "claimed_at": null,
+      "claimed_at": "2026-12-20T05:53:43.093040+00:00",
       "landed_at": null,
       "commit": null
     },
