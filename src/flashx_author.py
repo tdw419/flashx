@@ -55,9 +55,13 @@ Stdlib only; pure Python.
 
 from __future__ import annotations
 
+import argparse
 import importlib
+import importlib.util
 import os
 import re
+import sys
+import tempfile
 from typing import Dict, List, Optional, Sequence, Tuple
 
 from flashx_ir.export_pixel_page import TYPE_BY_PREFIX
@@ -765,3 +769,105 @@ class Author:
         """
         doc = self.build_doc()
         return _emit_write_spec(doc, path)
+
+
+# ----------------------------------------------------------------------
+# rung021: check CLI — package the SDK gates for actual use.
+# Stdlib argparse only; no network, no geometry_os toolchain import;
+# writes ONLY to the --out path and the system temp dir.
+# ----------------------------------------------------------------------
+def check(script_path, out=None) -> Tuple[bool, str]:
+    """Gate an authoring script; return (ok, one-line verdict message).
+
+    script_path must be a Python file defining a module-level build()
+    returning an Author. EVERY gate is enforced: the call-time gates run
+    during build(), and the full write_spec() leg (page law, geometry,
+    caps, dangling targets, pinned emitter) runs against a temp file.
+
+    Verdict:
+      (True,  "OK <pages>/<widgets>")  — every gate green
+      (False, "FAIL <Gate>: <error>")  — the first failing gate's error
+
+    out (the --out path) receives the emitted spec bytes; when omitted
+    the temp emission is discarded.
+    """
+    script_path = str(script_path)
+    try:
+        script_spec = importlib.util.spec_from_file_location(
+            "_flashx_check_script", script_path
+        )
+        if script_spec is None or script_spec.loader is None:
+            return False, f"FAIL ScriptError: cannot load script {script_path!r}"
+        module = importlib.util.module_from_spec(script_spec)
+        script_spec.loader.exec_module(module)
+        build = getattr(module, "build", None)
+        if not callable(build):
+            return False, (
+                "FAIL ScriptError: script must define a module-level "
+                "build() returning an Author"
+            )
+        author = build()
+        if not isinstance(author, Author):
+            return False, (
+                f"FAIL ScriptError: build() returned "
+                f"{type(author).__name__}, expected Author"
+            )
+    except Exception as exc:
+        return False, f"FAIL {type(exc).__name__}: {exc}"
+
+    handle_fd, tmp_path = tempfile.mkstemp(
+        prefix="flashx_check_", suffix=".json"
+    )
+    os.close(handle_fd)
+    try:
+        author.write_spec(tmp_path)
+        with open(tmp_path, "rb") as handle:
+            spec_bytes = handle.read()
+    except Exception as exc:
+        return False, f"FAIL {type(exc).__name__}: {exc}"
+    finally:
+        if os.path.exists(tmp_path):
+            os.unlink(tmp_path)
+
+    if out is not None:
+        with open(str(out), "wb") as handle:
+            handle.write(spec_bytes)
+    pages = len(author.pages)
+    widgets = sum(len(page.widgets) for page in author.pages)
+    return True, f"OK {pages}/{widgets}"
+
+
+def main(argv=None) -> int:
+    """Entry point for `python3 -m flashx_author`; returns the exit code."""
+    parser = argparse.ArgumentParser(
+        prog="flashx_author",
+        description=(
+            "flashx_author authoring SDK (rung018 gates, rung021 check CLI)"
+        ),
+    )
+    subparsers = parser.add_subparsers(dest="command")
+    parser_check = subparsers.add_parser(
+        "check", help="gate an authoring script (build() -> Author)"
+    )
+    parser_check.add_argument("script", help="path to an authoring script")
+    parser_check.add_argument(
+        "--out", default=None,
+        help="also write the emitted spec bytes to this path",
+    )
+    args = parser.parse_args(argv)
+    if args.command == "check":
+        ok, message = check(args.script, out=args.out)
+        print(message)
+        return 0 if ok else 1
+    parser.print_usage()
+    return 2
+
+
+if __name__ == "__main__":
+    # `python -m flashx_author` executes this file as __main__ — a module
+    # object DISTINCT from sys.modules["flashx_author"]. Delegating to the
+    # module's own main() keeps ONE Author class shared with the authoring
+    # scripts loaded by check(), so isinstance stays meaningful.
+    from flashx_author import main as _module_main
+
+    sys.exit(_module_main())
