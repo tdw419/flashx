@@ -324,15 +324,15 @@
       "commit": "4611b82108b5"
     },
     "rung030": {
-      "status": "IN_PROGRESS",
+      "status": "LANDED",
       "title": "Arc 5 / R030: Hypothesis differential compiler fuzzer (src/flashx_diff_fuzz.py)",
       "ticket": ".factory/tickets/rung030.md",
       "receipt": ".factory/receipts/rung030_RECEIPT.md",
       "claimed_by": "flashx-builder",
       "opened": "2026-12-20T12:52:56.045300+00:00",
       "claimed_at": "2026-12-20T13:32:43.289741+00:00",
-      "landed_at": null,
-      "commit": null
+      "landed_at": "2026-12-20T14:01:05.074462+00:00",
+      "commit": "7e323158aca5"
     }
   },
   "infra_notes": [],
