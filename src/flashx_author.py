@@ -91,12 +91,35 @@ __all__ = [
     "MAX_WIDGETS_PER_PAGE",
     "MAX_ACTIONS",
     "MAX_API_ENDPOINTS",
+    "row",
+    "column",
+    "NAV_BAR_Y",
+    "NAV_BAR_H",
+    "NAV_TAB_W",
+    "NAV_TAB_X0",
+    "NAV_TAB_DX",
 ]
 
 MAILBOX_MAX = 255
 MAX_WIDGETS_PER_PAGE = 32
 MAX_ACTIONS = 16
 MAX_API_ENDPOINTS = 8
+
+# ----------------------------------------------------------------------
+# rung020 Tier 2 sugar constants (nav bar band; Y/size are SHARED so a
+# label keeps the same slot geometry on every page of a document)
+# ----------------------------------------------------------------------
+NAV_BAR_Y = 8    # nav band top edge (y)
+NAV_BAR_H = 14   # nav tab height
+NAV_TAB_W = 24   # nav tab width
+NAV_TAB_X0 = 8   # deterministic default band: leftmost slot x
+NAV_TAB_DX = 26  # deterministic default band: slot pitch (24 + 2 gutter)
+
+# prefixes whose widgets ARE the interactive surface: they must carry an
+# explicit action (action=None is a static-widget convenience only).
+# These are the CONTRACT prefixes (TYPE_BY_PREFIX keys): tab -> tab,
+# btn -> button. The tenant types never reach the naming gate.
+_INTERACTIVE_PREFIXES = ("tab", "btn")
 
 # friendly alias -> contract prefix (inverse of the emitter's
 # TYPE_BY_PREFIX: prefix -> tenant type)
@@ -165,6 +188,63 @@ def _check_color(color) -> Optional[Color]:
     return Color(r=r, g=g, b=b, a=255)
 
 
+# ----------------------------------------------------------------------
+# rung020 flow layout: pure deterministic arithmetic that RETURNS rect
+# tuples for widget(...). No general solver this rung — the per-page
+# disjointness gate (and every other gate inside widget()) stays the
+# referee; the helpers only compute candidates.
+# ----------------------------------------------------------------------
+def _check_flow_args(items, gap) -> None:
+    if (not isinstance(items, (list, tuple)) or not items):
+        raise AuthorError(
+            f"flow items must be a non-empty sequence of (w, h) int "
+            f"pairs, got {items!r}"
+        )
+    for item in items:
+        if (not isinstance(item, (list, tuple)) or len(item) != 2
+                or not all(
+                    isinstance(v, int) and not isinstance(v, bool)
+                    for v in item
+                )):
+            raise AuthorError(
+                f"flow items must be (w, h) int pairs, got {item!r}"
+            )
+    if not isinstance(gap, int) or isinstance(gap, bool) or gap < 0:
+        raise AuthorError(
+            f"flow gap must be a non-negative int, got {gap!r}"
+        )
+
+
+def row(items, x, y, gap=0) -> List[Tuple[int, int, int, int]]:
+    """Lay (w, h) items LEFT-TO-RIGHT from (x, y) with `gap` px gutters.
+
+    Returns one rect per item, x advancing by w + gap; y and h are the
+    caller's (single-band rows). Zero deps, fully deterministic.
+    """
+    _check_flow_args(items, gap)
+    rects: List[Tuple[int, int, int, int]] = []
+    cx = x
+    for w, h in items:
+        rects.append((cx, y, w, h))
+        cx += w + gap
+    return rects
+
+
+def column(items, x, y, gap=0) -> List[Tuple[int, int, int, int]]:
+    """Lay (w, h) items TOP-TO-BOTTOM from (x, y) with `gap` px gutters.
+
+    Returns one rect per item, y advancing by h + gap; x and w are the
+    caller's (single-band columns). Zero deps, fully deterministic.
+    """
+    _check_flow_args(items, gap)
+    rects: List[Tuple[int, int, int, int]] = []
+    cy = y
+    for w, h in items:
+        rects.append((x, cy, w, h))
+        cy += h + gap
+    return rects
+
+
 class Widget:
     """Author-time record of one placed widget (page-scoped)."""
 
@@ -205,8 +285,8 @@ class Page:
         author._layer.timeline.frame_count = len(author.pages) + 1
 
     # ------------------------------------------------------------------
-    def widget(self, wtype: str, text: str, action: str,
-               rect: Sequence[int], color=None) -> Widget:
+    def widget(self, wtype: str, text: str, action: Optional[str] = None,
+               rect: Optional[Sequence[int]] = None, color=None) -> Widget:
         """Add a widget to this page; every gate runs at THIS call."""
         author = self._author
 
@@ -235,6 +315,20 @@ class Page:
             )
 
         # -- gate 1c: action segment ----------------------------------
+        if action is None:
+            # rung020: static widgets default to the self-referencing
+            # page:<own page target> boilerplate the 3-segment naming
+            # law requires; tab/btn ARE the interactive surface and
+            # still require an explicit action. No new action class:
+            # the auto-filled value is an ordinary whitelisted page:
+            # action, and explicit action always wins over the default.
+            if prefix in _INTERACTIVE_PREFIXES:
+                raise AuthorNamingError(
+                    f"widget type {wtype!r} requires an explicit action "
+                    f"(tab/btn are the interactive surface; action=None "
+                    f"is only a default for static widget types)"
+                )
+            action = "page:" + self._own_page_target()
         if not isinstance(action, str) or not action:
             raise AuthorNamingError(f"widget action must be a non-empty str, got {action!r}")
         if "__" in action:
@@ -361,6 +455,118 @@ class Page:
         if action.startswith("api:"):
             author._api_endpoints.add(action)
         return widget
+
+    # ------------------------------------------------------------------
+    # rung020 Tier 2 sugar (all of it lands through widget(), so every
+    # rung018 gate applies unchanged — no gate is bypassed or relaxed)
+    # ------------------------------------------------------------------
+    def _own_page_target(self) -> str:
+        """This page's own page:<target> name per the emitter's law.
+
+        With a claimed first-tab target, that IS the page name. Without
+        one, the emitter's pageN fallback applies; the fallback is
+        computed against the author state AT THIS CALL, so a page that
+        claims a first-tab target only AFTER placing action=None static
+        widgets would shift the fallback naming — the dangling-target
+        gate at write_spec() remains the backstop for that ordering.
+        """
+        if self.first_tab_target is not None:
+            return self.first_tab_target
+        author = self._author
+        page_targets: List[str] = []
+        for p in author.pages:
+            if (p.first_tab_target is not None
+                    and p.first_tab_target not in page_targets):
+                page_targets.append(p.first_tab_target)
+        fi = author.pages.index(self)
+        if fi < len(page_targets):
+            return page_targets[fi]
+        return f"page{fi + 1}"
+
+    def nav_bar(self, tabs, active, x_slots=None, color=None,
+                active_color=None, sibling_color=None):
+        """Fixed-slot nav bar: same x slot per tab label on every page.
+
+        tabs: non-empty sequence of tab labels; each tab's action is
+        derived deterministically as page:<label.lower()> (so a wrong
+        active claim still raises AuthorPageError via the normal k-th
+        distinct first-tab path in widget()). active must be one of the
+        labels and is emitted FIRST in depth order (page-naming law);
+        siblings follow in tabs order regardless of x. x_slots is an
+        explicit {label: x} mapping covering every label, or None for
+        the deterministic default band NAV_TAB_X0 + i * NAV_TAB_DX.
+        Y/size come from the shared NAV_BAR_* constants. Returns the
+        placed widgets (active first).
+
+        active_color / sibling_color override color for the active /
+        sibling tabs respectively (rung018 color gate runs unchanged).
+        """
+        if (not isinstance(tabs, (list, tuple)) or not tabs
+                or not all(isinstance(t, str) and t for t in tabs)):
+            raise AuthorPageError(
+                f"nav_bar tabs must be a non-empty sequence of non-empty "
+                f"str labels, got {tabs!r}"
+            )
+        if not isinstance(active, str) or active not in tabs:
+            raise AuthorPageError(
+                f"nav_bar active {active!r} must be one of the tab "
+                f"labels {list(tabs)!r}"
+            )
+        if x_slots is None:
+            slots = {
+                label: NAV_TAB_X0 + i * NAV_TAB_DX
+                for i, label in enumerate(tabs)
+            }
+        else:
+            if not isinstance(x_slots, dict):
+                raise AuthorPageError(
+                    f"nav_bar x_slots must be a {{label: x}} dict or "
+                    f"None, got {x_slots!r}"
+                )
+            missing = [t for t in tabs if t not in x_slots]
+            if missing:
+                raise AuthorPageError(
+                    f"nav_bar x_slots missing entries for labels {missing!r}"
+                )
+            slots = {label: x_slots[label] for label in tabs}
+
+        placed = []
+        placed.append(self.widget(
+            "tab", active, "page:" + active.lower(),
+            rect=(slots[active], NAV_BAR_Y, NAV_TAB_W, NAV_BAR_H),
+            color=(active_color if active_color is not None else color),
+        ))
+        for label in tabs:
+            if label == active:
+                continue
+            placed.append(self.widget(
+                "tab", label, "page:" + label.lower(),
+                rect=(slots[label], NAV_BAR_Y, NAV_TAB_W, NAV_BAR_H),
+                color=(sibling_color if sibling_color is not None else color),
+            ))
+        return placed
+
+    def footer_band(self, height) -> Tuple[int, int, int, int]:
+        """Full-width bottom strip rect on this page's surface.
+
+        Pure arithmetic: (0, author.h - height, author.w, height).
+        Rejects (AuthorMailboxError) a height that would push the band
+        above the surface origin — the mailbox gate governs everything
+        placed inside the band.
+        """
+        author = self._author
+        if (not isinstance(height, int) or isinstance(height, bool)
+                or height <= 0):
+            raise AuthorMailboxError(
+                f"footer_band height must be a positive int, got {height!r}"
+            )
+        y = author.h - height
+        if y < 0:
+            raise AuthorMailboxError(
+                f"footer_band height {height} exceeds Author({author.w}, "
+                f"{author.h}) bounds (mailbox law)"
+            )
+        return (0, y, author.w, height)
 
 
 class Author:
