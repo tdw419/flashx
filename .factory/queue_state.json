@@ -291,15 +291,15 @@
       "commit": "9ab94e402daf"
     },
     "rung027": {
-      "status": "IN_PROGRESS",
+      "status": "LANDED",
       "title": "Declarative JSON blueprint loader (src/flashx_author_blueprint.py) routed through canonical flashx_author gates",
       "ticket": ".factory/tickets/rung027.md",
       "receipt": ".factory/receipts/rung027_RECEIPT.md",
       "claimed_by": "flashx-builder",
       "opened": "2026-12-20T04:50:03.000000+00:00",
       "claimed_at": "2026-12-20T09:22:43.208274+00:00",
-      "landed_at": null,
-      "commit": null
+      "landed_at": "2026-12-20T09:30:12.304965+00:00",
+      "commit": "2a85c73ae7b0"
     },
     "rung028": {
       "status": "OPEN",
