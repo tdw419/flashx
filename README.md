@@ -53,11 +53,13 @@ SSIM paired with raw pixel diffs for visual checks.
 
 ## Status
 
-23 rungs registered, 21 landed and semantic-reviewed through an
+29/29 rungs registered, LANDED, and SEMANTIC-REVIEWED through an
 autonomous builder lane (see `.factory/` for the full provenance:
-tickets, receipts, decision log). Editor shell + IR + deterministic
-SVG/HTML5 exporters landed; the AI-friendly authoring layer is the
-current frontier.
+tickets, receipts, decision log) — 13 consecutive one-shot landings.
+Editor shell + IR + deterministic SVG/HTML5 exporters landed; the
+AI-friendly authoring stack is complete: Python SDK or JSON blueprint
+→ 100% compiler-crash parity gates → ASCII preview → one-command
+`.rts.png` build.
 
 ## flashx_author — the AI-friendly authoring SDK
 
