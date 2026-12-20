@@ -258,15 +258,15 @@
       "commit": "cf527524702c"
     },
     "rung024": {
-      "status": "IN_PROGRESS",
+      "status": "LANDED",
       "title": "MAX_CLR=8 cross-page damage-clear gate (100% compiler-crash parity with pixel_page_compile.py)",
       "ticket": ".factory/tickets/rung024.md",
       "receipt": ".factory/receipts/rung024_RECEIPT.md",
       "claimed_by": "flashx-builder",
       "opened": "2026-12-20T04:50:00.000000+00:00",
       "claimed_at": "2026-12-20T06:48:43.300357+00:00",
-      "landed_at": null,
-      "commit": null
+      "landed_at": "2026-12-20T06:53:46.915972+00:00",
+      "commit": "e50ed155f9ee"
     },
     "rung025": {
       "status": "OPEN",
