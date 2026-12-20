@@ -105,6 +105,7 @@ __all__ = [
     "WIN_H",
     "row",
     "column",
+    "grid",
     "NAV_BAR_Y",
     "NAV_BAR_H",
     "NAV_TAB_W",
@@ -296,6 +297,46 @@ def column(items, x, y, gap=0) -> List[Tuple[int, int, int, int]]:
     for w, h in items:
         rects.append((x, cy, w, h))
         cy += h + gap
+    return rects
+
+
+# ----------------------------------------------------------------------
+# rung026: grid — deterministic 2D placement (row/column's 2D sibling).
+# Pure arithmetic, zero deps; widget()'s gates remain the referee —
+# grid() only COMPUTES rects, it never places anything.
+# ----------------------------------------------------------------------
+def grid(cols, rows, cell_w, cell_h, x, y,
+         gap_x=0, gap_y=0) -> List[Tuple[int, int, int, int]]:
+    """Lay a cols x rows grid of cell_w x cell_h rects from (x, y).
+
+    Returns exactly cols * rows rects in ROW-MAJOR order: for r in
+    range(rows), for c in range(cols):
+      (x + c * (cell_w + gap_x), y + r * (cell_h + gap_y), cell_w, cell_h)
+    Zero deps, fully deterministic; as with row()/column() the rects are
+    suggestions — widget() gates still referee every placement.
+    """
+    for name, value, minimum in (
+        ("cols", cols, 1), ("rows", rows, 1),
+        ("cell_w", cell_w, 1), ("cell_h", cell_h, 1),
+        ("gap_x", gap_x, 0), ("gap_y", gap_y, 0),
+        ("x", x, None), ("y", y, None),
+    ):
+        if not isinstance(value, int) or isinstance(value, bool):
+            raise AuthorError(
+                f"grid {name} must be an int (not bool), got {value!r}"
+            )
+        if minimum is not None and value < minimum:
+            raise AuthorError(
+                f"grid {name} must be >= {minimum}, got {value!r}"
+            )
+    rects: List[Tuple[int, int, int, int]] = []
+    for r in range(rows):
+        for c in range(cols):
+            rects.append((
+                x + c * (cell_w + gap_x),
+                y + r * (cell_h + gap_y),
+                cell_w, cell_h,
+            ))
     return rects
 
 
@@ -750,6 +791,44 @@ class Author:
             counts.append(len(clr))
         return counts
 
+    # ------------------------------------------------------------------
+    # rung026: the EXACT pool-byte formula of the rung023 POOL_CAP gate
+    # (gate 5c), extracted so budget() and the gate share ONE helper —
+    # no text dedup, api: endpoints stripped of the prefix and deduped
+    # (pixel_page_compile.py:196-198/:253, POOL_CAP=1024).
+    # ------------------------------------------------------------------
+    def _pool_bytes(self) -> int:
+        """Combined ASCII pool bytes: all widget text + api: names."""
+        return (
+            sum(len(wd.text.encode("ascii"))
+                for page in self.pages for wd in page.widgets)
+            + sum(len(ep[len("api:"):].encode("ascii"))
+                  for ep in self._api_endpoints)
+        )
+
+    # ------------------------------------------------------------------
+    def budget(self) -> dict:
+        """Live capacity report across every compiler limit (rung026).
+
+        Built DIRECTLY from the live counters and the same helpers the
+        gates enforce (widget counts, action/endpoint sets, _pool_bytes,
+        clear_rect_counts) — never duplicated literals — so an author or
+        AI agent sees exact headroom BEFORE hitting any cap.
+        """
+        total_widgets = sum(len(page.widgets) for page in self.pages)
+        return {
+            "pages": len(self.pages),
+            "widgets": {"used": total_widgets, "max": MAX_WIDGETS_DOC_TOTAL},
+            "actions": {"used": len(self._actions), "max": MAX_ACTIONS},
+            "api_endpoints": {
+                "used": len(self._api_endpoints),
+                "max": MAX_API_ENDPOINTS,
+            },
+            "pool_bytes": {"used": self._pool_bytes(), "max": POOL_CAP},
+            "clear_rects_per_page": self.clear_rect_counts(),
+            "max_clear_rects": MAX_CLR,
+        }
+
     def _run_gates(self) -> None:
         """Every gate, re-run over the finished document (write_spec leg)."""
         if not self.pages:
@@ -836,12 +915,7 @@ class Author:
         # deduplicated BEFORE pool_add (pixel_page_compile.py:196-198);
         # the formula below matches that EXACTLY (POOL_CAP=1024,
         # pixel_page_compile.py:60/:253).
-        pool_bytes = (
-            sum(len(wd.text.encode("ascii"))
-                for page in self.pages for wd in page.widgets)
-            + sum(len(ep[len("api:"):].encode("ascii"))
-                  for ep in self._api_endpoints)
-        )
+        pool_bytes = self._pool_bytes()
         if pool_bytes > POOL_CAP:
             raise AuthorPoolError(
                 f"document text pool is {pool_bytes} bytes, exceeding "
@@ -915,7 +989,18 @@ class Author:
 # writes ONLY to the --out path and the system temp dir.
 # ----------------------------------------------------------------------
 def check(script_path, out=None) -> Tuple[bool, str]:
-    """Gate an authoring script; return (ok, one-line verdict message).
+    """Gate an authoring script; return (ok, one-line verdict message)."""
+    ok, message, _budget = _check(script_path, out, want_budget=False)
+    return ok, message
+
+
+def _check(script_path, out=None,
+           want_budget=False) -> Tuple[bool, str, Optional[dict]]:
+    """Shared check engine (rung026): gates an authoring script.
+
+    Returns (ok, message, budget) — budget is None unless want_budget is
+    True AND the check succeeded; then it is author.budget(), the live
+    capacity report for `check --budget`.
 
     script_path must be a Python file defining a module-level build()
     returning an Author. EVERY gate is enforced: the call-time gates run
@@ -935,7 +1020,7 @@ def check(script_path, out=None) -> Tuple[bool, str]:
             "_flashx_check_script", script_path
         )
         if script_spec is None or script_spec.loader is None:
-            return False, f"FAIL ScriptError: cannot load script {script_path!r}"
+            return False, f"FAIL ScriptError: cannot load script {script_path!r}", None
         module = importlib.util.module_from_spec(script_spec)
         script_spec.loader.exec_module(module)
         build = getattr(module, "build", None)
@@ -943,15 +1028,15 @@ def check(script_path, out=None) -> Tuple[bool, str]:
             return False, (
                 "FAIL ScriptError: script must define a module-level "
                 "build() returning an Author"
-            )
+            ), None
         author = build()
         if not isinstance(author, Author):
             return False, (
                 f"FAIL ScriptError: build() returned "
                 f"{type(author).__name__}, expected Author"
-            )
+            ), None
     except Exception as exc:
-        return False, f"FAIL {type(exc).__name__}: {exc}"
+        return False, f"FAIL {type(exc).__name__}: {exc}", None
 
     handle_fd, tmp_path = tempfile.mkstemp(
         prefix="flashx_check_", suffix=".json"
@@ -962,7 +1047,7 @@ def check(script_path, out=None) -> Tuple[bool, str]:
         with open(tmp_path, "rb") as handle:
             spec_bytes = handle.read()
     except Exception as exc:
-        return False, f"FAIL {type(exc).__name__}: {exc}"
+        return False, f"FAIL {type(exc).__name__}: {exc}", None
     finally:
         if os.path.exists(tmp_path):
             os.unlink(tmp_path)
@@ -972,7 +1057,8 @@ def check(script_path, out=None) -> Tuple[bool, str]:
             handle.write(spec_bytes)
     pages = len(author.pages)
     widgets = sum(len(page.widgets) for page in author.pages)
-    return True, f"OK {pages}/{widgets}"
+    budget = author.budget() if want_budget else None
+    return True, f"OK {pages}/{widgets}", budget
 
 
 def _compile_rts(spec_path, out_path) -> str:
@@ -1072,6 +1158,11 @@ def main(argv=None) -> int:
         "--out", default=None,
         help="also write the emitted spec bytes to this path",
     )
+    parser_check.add_argument(
+        "--budget", action="store_true",
+        help="after a successful check, print a second line with the "
+             "deterministic JSON capacity report (author.budget())",
+    )
     parser_describe = subparsers.add_parser(
         "describe",
         help="print the live authoring contract (limits, prefixes)",
@@ -1093,8 +1184,12 @@ def main(argv=None) -> int:
     )
     args = parser.parse_args(argv)
     if args.command == "check":
-        ok, message = check(args.script, out=args.out)
+        ok, message, budget = _check(
+            args.script, out=args.out, want_budget=args.budget
+        )
         print(message)
+        if ok and args.budget:
+            print(json.dumps(budget, sort_keys=True))
         return 0 if ok else 1
     if args.command == "describe":
         contract = describe_contract()
