@@ -212,6 +212,17 @@
       "claimed_at": "2026-12-20T01:37:43.085272+00:00",
       "landed_at": "2026-12-20T01:44:28.101600+00:00",
       "commit": "520f5d7006d5"
+    },
+    "rung020": {
+      "status": "OPEN",
+      "title": "Tier 2: nav_bar fixed-slot helper, static-widget default action, flow layout (dogfood-friction track)",
+      "ticket": ".factory/tickets/rung020.md",
+      "receipt": ".factory/receipts/rung020_RECEIPT.md",
+      "claimed_by": null,
+      "opened": "2026-12-20T02:05:15.928466+00:00",
+      "claimed_at": null,
+      "landed_at": null,
+      "commit": null
     }
   },
   "infra_notes": [],
