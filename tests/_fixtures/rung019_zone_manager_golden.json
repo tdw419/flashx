@@ -1,0 +1,366 @@
+{
+  "actions": [
+    "page:status",
+    "page:zones",
+    "page:log",
+    "api:status.refresh",
+    "api:zones.scan",
+    "api:log.export"
+  ],
+  "pages": [
+    {
+      "name": "status",
+      "skipped": 0,
+      "widgets": [
+        {
+          "action": "page:status",
+          "color": [
+            46,
+            139,
+            87
+          ],
+          "h": 14,
+          "text": "STATUS",
+          "type": "tab",
+          "w": 24,
+          "x": 60,
+          "y": 8
+        },
+        {
+          "action": "page:zones",
+          "color": [
+            105,
+            105,
+            105
+          ],
+          "h": 14,
+          "text": "ZONES",
+          "type": "tab",
+          "w": 24,
+          "x": 34,
+          "y": 8
+        },
+        {
+          "action": "page:log",
+          "color": [
+            105,
+            105,
+            105
+          ],
+          "h": 14,
+          "text": "LOG",
+          "type": "tab",
+          "w": 24,
+          "x": 8,
+          "y": 8
+        },
+        {
+          "action": "page:status",
+          "color": [
+            25,
+            42,
+            86
+          ],
+          "h": 12,
+          "text": "STATUS OVERVIEW",
+          "type": "header",
+          "w": 110,
+          "x": 8,
+          "y": 26
+        },
+        {
+          "action": "page:status",
+          "color": [
+            60,
+            60,
+            60
+          ],
+          "h": 80,
+          "text": "PANEL A",
+          "type": "card",
+          "w": 60,
+          "x": 8,
+          "y": 42
+        },
+        {
+          "action": "page:status",
+          "color": [
+            80,
+            80,
+            80
+          ],
+          "h": 80,
+          "text": "PANEL B",
+          "type": "card",
+          "w": 60,
+          "x": 72,
+          "y": 42
+        },
+        {
+          "action": "api:status.refresh",
+          "color": [
+            178,
+            34,
+            34
+          ],
+          "h": 16,
+          "text": "STATUS ACTION",
+          "type": "button",
+          "w": 50,
+          "x": 8,
+          "y": 130
+        },
+        {
+          "action": "page:status",
+          "color": [
+            220,
+            220,
+            220
+          ],
+          "h": 12,
+          "text": "STATUS NOTE",
+          "type": "text",
+          "w": 110,
+          "x": 8,
+          "y": 150
+        }
+      ]
+    },
+    {
+      "name": "zones",
+      "skipped": 0,
+      "widgets": [
+        {
+          "action": "page:zones",
+          "color": [
+            46,
+            139,
+            87
+          ],
+          "h": 14,
+          "text": "ZONES",
+          "type": "tab",
+          "w": 24,
+          "x": 60,
+          "y": 8
+        },
+        {
+          "action": "page:status",
+          "color": [
+            105,
+            105,
+            105
+          ],
+          "h": 14,
+          "text": "STATUS",
+          "type": "tab",
+          "w": 24,
+          "x": 34,
+          "y": 8
+        },
+        {
+          "action": "page:log",
+          "color": [
+            105,
+            105,
+            105
+          ],
+          "h": 14,
+          "text": "LOG",
+          "type": "tab",
+          "w": 24,
+          "x": 8,
+          "y": 8
+        },
+        {
+          "action": "page:zones",
+          "color": [
+            25,
+            42,
+            86
+          ],
+          "h": 12,
+          "text": "ZONES OVERVIEW",
+          "type": "header",
+          "w": 110,
+          "x": 8,
+          "y": 26
+        },
+        {
+          "action": "page:zones",
+          "color": [
+            60,
+            60,
+            60
+          ],
+          "h": 80,
+          "text": "PANEL A",
+          "type": "card",
+          "w": 60,
+          "x": 8,
+          "y": 42
+        },
+        {
+          "action": "page:zones",
+          "color": [
+            80,
+            80,
+            80
+          ],
+          "h": 80,
+          "text": "PANEL B",
+          "type": "card",
+          "w": 60,
+          "x": 72,
+          "y": 42
+        },
+        {
+          "action": "api:zones.scan",
+          "color": [
+            178,
+            34,
+            34
+          ],
+          "h": 16,
+          "text": "ZONES ACTION",
+          "type": "button",
+          "w": 50,
+          "x": 8,
+          "y": 130
+        },
+        {
+          "action": "page:zones",
+          "color": [
+            220,
+            220,
+            220
+          ],
+          "h": 12,
+          "text": "ZONES NOTE",
+          "type": "text",
+          "w": 110,
+          "x": 8,
+          "y": 150
+        }
+      ]
+    },
+    {
+      "name": "log",
+      "skipped": 0,
+      "widgets": [
+        {
+          "action": "page:log",
+          "color": [
+            46,
+            139,
+            87
+          ],
+          "h": 14,
+          "text": "LOG",
+          "type": "tab",
+          "w": 24,
+          "x": 60,
+          "y": 8
+        },
+        {
+          "action": "page:status",
+          "color": [
+            105,
+            105,
+            105
+          ],
+          "h": 14,
+          "text": "STATUS",
+          "type": "tab",
+          "w": 24,
+          "x": 34,
+          "y": 8
+        },
+        {
+          "action": "page:zones",
+          "color": [
+            105,
+            105,
+            105
+          ],
+          "h": 14,
+          "text": "ZONES",
+          "type": "tab",
+          "w": 24,
+          "x": 8,
+          "y": 8
+        },
+        {
+          "action": "page:log",
+          "color": [
+            25,
+            42,
+            86
+          ],
+          "h": 12,
+          "text": "LOG OVERVIEW",
+          "type": "header",
+          "w": 110,
+          "x": 8,
+          "y": 26
+        },
+        {
+          "action": "page:log",
+          "color": [
+            60,
+            60,
+            60
+          ],
+          "h": 80,
+          "text": "PANEL A",
+          "type": "card",
+          "w": 60,
+          "x": 8,
+          "y": 42
+        },
+        {
+          "action": "page:log",
+          "color": [
+            80,
+            80,
+            80
+          ],
+          "h": 80,
+          "text": "PANEL B",
+          "type": "card",
+          "w": 60,
+          "x": 72,
+          "y": 42
+        },
+        {
+          "action": "api:log.export",
+          "color": [
+            178,
+            34,
+            34
+          ],
+          "h": 16,
+          "text": "LOG ACTION",
+          "type": "button",
+          "w": 50,
+          "x": 8,
+          "y": 130
+        },
+        {
+          "action": "page:log",
+          "color": [
+            220,
+            220,
+            220
+          ],
+          "h": 12,
+          "text": "LOG NOTE",
+          "type": "text",
+          "w": 110,
+          "x": 8,
+          "y": 150
+        }
+      ]
+    }
+  ]
+}
