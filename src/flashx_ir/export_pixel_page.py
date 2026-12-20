@@ -287,16 +287,30 @@ def compile_rts(spec_path, out_path) -> str:
 
     Returns the output path. Raises ToolchainError when the binaries
     are absent or any step fails.
+
+    Assembler resolution (rung023): the explicit FLASHX_GLYPH_ASSEMBLER
+    env override wins; otherwise the release build is probed first, then
+    the debug build (removes the scratch-mirror workaround).
     """
     repo = Path(
         os.environ.get("FLASHX_GLYPH_REPO", str(_DEFAULT_GLYPH_REPO))
     )
     compiler = repo / "programs" / "pixel_page_compile.py"
     page_glyph = repo / "programs" / "pixel_page.glyph"
-    assembler = (
-        repo / "systems" / "infinite_map_rs" / "target" / "release"
-        / "glyph_assemble_words"
-    )
+    override = os.environ.get("FLASHX_GLYPH_ASSEMBLER")
+    if override:
+        assembler = Path(override)
+    else:
+        assembler_candidates = [
+            repo / "systems" / "infinite_map_rs" / "target" / "release"
+            / "glyph_assemble_words",
+            repo / "systems" / "infinite_map_rs" / "target" / "debug"
+            / "glyph_assemble_words",
+        ]
+        assembler = next(
+            (c for c in assembler_candidates if c.exists()),
+            assembler_candidates[0],
+        )
     missing = [str(p) for p in (compiler, page_glyph, assembler) if not p.exists()]
     if missing:
         raise ToolchainError(f"pixel_page toolchain missing: {missing}")

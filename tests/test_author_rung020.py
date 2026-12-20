@@ -226,7 +226,7 @@ else:
                 row([(10, 10)], 0, 0, gap=-1)
 
         def test_flow_rects_feed_widget_gates_green(tmp_path):
-            a = Author(255, 255)
+            a = Author(255, 200)
             p = a.page("MAIN")
             p.widget("tab", "MAIN", "page:main", rect=(8, 8, 24, 14))
             for i, rect in enumerate(row([(60, 40), (60, 40)], 8, 30, gap=4)):
@@ -237,7 +237,7 @@ else:
             for i, rect in enumerate(column([(110, 12), (110, 12)], 8, 80, gap=4)):
                 p.widget("txt", f"LINE {i}", rect=rect)
             footer = p.footer_band(16)
-            assert footer == (0, 239, 255, 16)
+            assert footer == (0, 184, 255, 16)
             p.widget("txt", "FOOTER NOTE", rect=(8, footer[1] + 2, 100, 12))
             a.build_doc()  # mailbox + disjointness + caps all green
             out = tmp_path / "flow.json"
@@ -260,7 +260,11 @@ else:
                 p.widget("card", "PANEL B", rect=colliding)
 
         def test_footer_band_rejects_at_255_boundary(tmp_path):
-            a = Author(255, 255)
+            # rung023 migration: h drops 255 -> 200 (WIN_H visible-window
+            # law). The WIDTH-overflow assertions (x + w > 255) below stay
+            # valid unchanged — the mailbox x cap remains 255; only the
+            # height gate is new.
+            a = Author(255, 200)
             p = a.page("MAIN")
             p.widget("tab", "MAIN", "page:main", rect=(8, 8, 24, 14))
             footer = p.footer_band(16)

@@ -87,14 +87,19 @@ __all__ = [
     "AuthorGeometryError",
     "AuthorCapError",
     "AuthorTargetError",
+    "AuthorPoolError",
     "Author",
     "Page",
     "Widget",
     "PREFIX_BY_TYPE",
     "MAILBOX_MAX",
     "MAX_WIDGETS_PER_PAGE",
+    "MAX_WIDGETS_DOC_TOTAL",
     "MAX_ACTIONS",
     "MAX_API_ENDPOINTS",
+    "POOL_CAP",
+    "WIN_W",
+    "WIN_H",
     "row",
     "column",
     "NAV_BAR_Y",
@@ -106,8 +111,22 @@ __all__ = [
 
 MAILBOX_MAX = 255
 MAX_WIDGETS_PER_PAGE = 32
+# rung023 compiler parity: the compiler's widget table is fixed at
+# 32*20 bytes for the WHOLE document (pixel_page_compile.py:248), so
+# MAX_WIDGETS is a DOC-TOTAL cap, not just per-page. Both caps hold.
+MAX_WIDGETS_DOC_TOTAL = 32
 MAX_ACTIONS = 16
 MAX_API_ENDPOINTS = 8
+# rung023 compiler parity: combined ASCII bytes of all widget text +
+# api: endpoint names fit the compiler's fixed text pool
+# (pixel_page_compile.py:60/:253).
+POOL_CAP = 1024
+# rung023 compiler parity: the D-table window is 256x200
+# (pixel_page_compile.py:75). Mailbox coords allow 0..255, but only
+# y < 200 renders — a rect below y=200 compiles and then renders
+# off-screen. WIN_W=256 / WIN_H=200.
+WIN_W = 256
+WIN_H = 200
 
 # ----------------------------------------------------------------------
 # rung020 Tier 2 sugar constants (nav bar band; Y/size are SHARED so a
@@ -163,6 +182,10 @@ class AuthorCapError(AuthorError):
 
 class AuthorTargetError(AuthorError):
     """A page:<target> action names a page the document does not define."""
+
+
+class AuthorPoolError(AuthorMailboxError):
+    """The document's text-pool bytes exceed the compiler's POOL_CAP."""
 
 
 # ----------------------------------------------------------------------
@@ -724,6 +747,56 @@ class Author:
             raise AuthorCapError(
                 f"{len(self._api_endpoints)} api: endpoints exceed cap "
                 f"{MAX_API_ENDPOINTS}"
+            )
+
+        # gate 5b (rung023): DOC-TOTAL widget cap. The compiler's widget
+        # table is fixed at 32*20 bytes for the WHOLE document
+        # (pixel_page_compile.py:248) — a 3-page/36-widget doc passed
+        # the per-page cap and crashed the compiler. Both caps hold.
+        total_widgets = sum(len(page.widgets) for page in self.pages)
+        if total_widgets > MAX_WIDGETS_DOC_TOTAL:
+            raise AuthorCapError(
+                f"document holds {total_widgets} widgets across "
+                f"{len(self.pages)} pages (doc-total cap "
+                f"{MAX_WIDGETS_DOC_TOTAL}; the per-page cap "
+                f"{MAX_WIDGETS_PER_PAGE} also applies)"
+            )
+
+        # gate 3b (rung023): visible-window law. Mailbox coords allow
+        # 0..255 on both axes, but the D-table window is 256x200
+        # (pixel_page_compile.py:75): a rect extending below y=200 or
+        # beyond x=256 COMPILES and then renders OFF-SCREEN.
+        for page in self.pages:
+            for wd in page.widgets:
+                x, y, w, h = wd.rect
+                if x + w > WIN_W or y + h > WIN_H:
+                    raise AuthorMailboxError(
+                        f"widget {wd.name!r} rect {wd.rect!r} extends past "
+                        f"the visible window WIN_W={WIN_W} x WIN_H={WIN_H} "
+                        f"(pixel_page_compile.py:75): mailbox coords allow "
+                        f"0..{MAILBOX_MAX} but only y < {WIN_H} renders — "
+                        f"content below y={WIN_H} compiles and then renders "
+                        f"off-screen"
+                    )
+
+        # gate 5c (rung023): compiler text-pool parity. The compiler's
+        # pool_add has NO widget-text dedup (pool.extend per call), and
+        # api: endpoints are stripped of the "api:" prefix and
+        # deduplicated BEFORE pool_add (pixel_page_compile.py:196-198);
+        # the formula below matches that EXACTLY (POOL_CAP=1024,
+        # pixel_page_compile.py:60/:253).
+        pool_bytes = (
+            sum(len(wd.text.encode("ascii"))
+                for page in self.pages for wd in page.widgets)
+            + sum(len(ep[len("api:"):].encode("ascii"))
+                  for ep in self._api_endpoints)
+        )
+        if pool_bytes > POOL_CAP:
+            raise AuthorPoolError(
+                f"document text pool is {pool_bytes} bytes, exceeding "
+                f"POOL_CAP={POOL_CAP} by {pool_bytes - POOL_CAP} bytes "
+                f"(all widget text + 'api:' endpoint names; "
+                f"pixel_page_compile.py:60/:253)"
             )
 
         # gate 1 (write_spec leg): dangling page:<unknown> targets.
