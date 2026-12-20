@@ -346,11 +346,13 @@
       "commit": "15d855bb0370"
     },
     "rung032": {
-      "status": "OPEN",
+      "status": "IN_PROGRESS",
       "title": "Author.scaffold(...) + Author.plan(...) (boilerplate + earliest error)",
       "ticket": ".factory/tickets/rung032.md",
       "receipt": ".factory/receipts/rung032_RECEIPT.md",
-      "opened": "2026-12-20T14:20:00.000000+00:00"
+      "opened": "2026-12-20T14:20:00.000000+00:00",
+      "claimed_by": "flashx-builder",
+      "claimed_at": "2026-12-20T22:38:43.136258+00:00"
     },
     "rung033": {
       "status": "OPEN",
