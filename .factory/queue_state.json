@@ -192,15 +192,15 @@
       "commit": "abfaab2"
     },
     "rung018": {
-      "status": "IN_PROGRESS",
+      "status": "LANDED",
       "title": "flashx_author.py: AI-friendly authoring SDK (Tier 1, docs/AUTHOR_SDK_SPEC.md)",
       "ticket": ".factory/tickets/rung018.md",
       "receipt": ".factory/receipts/rung018_RECEIPT.md",
       "claimed_by": "flashx-builder",
       "opened": "2026-12-20T00:01:39.760491+00:00",
       "claimed_at": "2026-12-20T00:41:43.076726+00:00",
-      "landed_at": null,
-      "commit": null
+      "landed_at": "2026-12-20T00:51:53.380983+00:00",
+      "commit": "41e9e1f142a7"
     }
   },
   "infra_notes": [],
