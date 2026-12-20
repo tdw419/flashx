@@ -190,7 +190,7 @@ def _widget_geometry(doc: Document, inst: PlacedInstance) -> Tuple[int, int, int
 def _emit_widget(doc: Document, inst: PlacedInstance) -> dict:
     wtype, text, action = _parse_widget_name(inst.name)
     x, y, w, h = _widget_geometry(doc, inst)
-    return {
+    d = {
         "type": wtype,
         "x": x,
         "y": y,
@@ -199,6 +199,15 @@ def _emit_widget(doc: Document, inst: PlacedInstance) -> dict:
         "text": text,
         "action": action,
     }
+    # rung018: optional additive color pass-through — omitted when None
+    # (zero-churn: hand-built docs without color emit byte-identically).
+    # PINNED wire format: {"color": [r, g, b]} ints 0-255. Shape.fill is
+    # deliberately NOT emitted (would break byte-parity vs the SWF
+    # route); consumer rendering is the geometry_os_glyph cross-lane
+    # change.
+    if getattr(inst, "color", None) is not None:
+        d["color"] = [inst.color.r, inst.color.g, inst.color.b]
+    return d
 
 
 def export_pixel_page_spec(doc: Document) -> dict:

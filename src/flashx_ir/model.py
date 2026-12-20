@@ -251,6 +251,13 @@ class PlacedInstance:
     # (prefix__TEXT__action); None = unnamed (omitted from to_dict —
     # golden-master zero-churn).
     name: Optional[str] = None
+    # rung018: optional widget color (authoring SDK pass-through);
+    # None = uncolored (omitted from to_dict — golden-master
+    # zero-churn, the exact PlacedInstance.name idiom). Wire format is
+    # PINNED: ["color", [r, g, b]] ints 0-255 in the pixel_page spec;
+    # Shape.fill is deliberately NOT used (mandatory on every Shape —
+    # would break byte-parity of hand-built docs vs the SWF route).
+    color: Optional[Color] = None
 
     def __post_init__(self):
         if not isinstance(self.symbol_name, str) or not self.symbol_name:
@@ -268,6 +275,8 @@ class PlacedInstance:
             raise ValueError(
                 f"PlacedInstance.name must be a non-empty str or None, got {self.name!r}"
             )
+        if self.color is not None and not isinstance(self.color, Color):
+            raise TypeError("PlacedInstance.color must be a Color or None")
 
     def to_dict(self) -> dict:
         d: dict = {
@@ -280,16 +289,25 @@ class PlacedInstance:
         # (matching the from_dict d.get(...) idiom used for alpha).
         if self.name is not None:
             d["name"] = self.name
+        # rung018 zero-churn: omit "color" when None; PINNED wire
+        # format [r, g, b] ints 0-255.
+        if self.color is not None:
+            d["color"] = [self.color.r, self.color.g, self.color.b]
         return d
 
     @classmethod
     def from_dict(cls, d: dict) -> "PlacedInstance":
+        color = None
+        if d.get("color") is not None:
+            r, g, b = d["color"]
+            color = Color(r=r, g=g, b=b, a=255)
         return cls(
             symbol_name=d["symbol_name"],
             transform=TransformMatrix.from_dict(d["transform"]),
             depth=d["depth"],
             alpha=d.get("alpha", 255.0),
             name=d.get("name"),
+            color=color,
         )
 
     def to_json(self) -> str:
