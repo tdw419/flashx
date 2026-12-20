@@ -58,12 +58,14 @@ from __future__ import annotations
 import argparse
 import importlib
 import importlib.util
+import json
 import os
 import re
 import sys
 import tempfile
 from typing import Dict, List, Optional, Sequence, Tuple
 
+from flashx_ir import export_pixel_page as _export_pixel_page
 from flashx_ir.export_pixel_page import TYPE_BY_PREFIX
 from flashx_ir.export_pixel_page import write_spec as _emit_write_spec
 from flashx_ir.model import (
@@ -108,6 +110,8 @@ __all__ = [
     "NAV_TAB_W",
     "NAV_TAB_X0",
     "NAV_TAB_DX",
+    "describe_contract",
+    "build_rts",
 ]
 
 MAILBOX_MAX = 255
@@ -971,6 +975,86 @@ def check(script_path, out=None) -> Tuple[bool, str]:
     return True, f"OK {pages}/{widgets}"
 
 
+def _compile_rts(spec_path, out_path) -> str:
+    """Compile seam (rung025): late-binding wrapper around the emitter's
+    external-toolchain compiler. The attribute is resolved at CALL time
+    from flashx_ir.export_pixel_page, so monkeypatching EITHER
+    flashx_author._compile_rts OR
+    flashx_ir.export_pixel_page.compile_rts is visible here. The
+    toolchain is never imported — compile_rts shells out (rung023).
+    """
+    return _export_pixel_page.compile_rts(spec_path, out_path)
+
+
+# ----------------------------------------------------------------------
+# rung025: describe — live gate introspection; build — one-command
+# author-to-.rts.png. Stdlib only; writes ONLY to --out and the system
+# temp dir; every failure is fail-closed (no partial output).
+# ----------------------------------------------------------------------
+def describe_contract() -> dict:
+    """Return the live authoring contract as a deterministic dict.
+
+    Built DIRECTLY from this module's live constants (never duplicated
+    literals), so the CLI always reports what the gates actually
+    enforce right now.
+    """
+    return {
+        "mailbox_max": MAILBOX_MAX,
+        "win_w": WIN_W,
+        "win_h": WIN_H,
+        "max_widgets": MAX_WIDGETS_DOC_TOTAL,
+        "max_widgets_per_page": MAX_WIDGETS_PER_PAGE,
+        "max_actions": MAX_ACTIONS,
+        "max_api_endpoints": MAX_API_ENDPOINTS,
+        "pool_cap": POOL_CAP,
+        "max_clr": MAX_CLR,
+        "type_by_prefix": dict(TYPE_BY_PREFIX),
+        "prefix_by_type": dict(PREFIX_BY_TYPE),
+        "color_format": "[r, g, b]",
+    }
+
+
+def build_rts(script_path, out_path) -> Tuple[bool, str]:
+    """Gate an authoring script and compile it to a .rts.png.
+
+    One-command author-to-.rts.png: rung021 gates first (check against
+    a temp spec), then the external toolchain via the _compile_rts
+    seam. Fail-closed: on gate failure out_path is never touched; on
+    compile failure (including ToolchainError when the external
+    binaries are absent) no partial output is kept and the temp spec is
+    always cleaned up.
+
+    Verdict:
+      (True,  "OK <pages>/<widgets> -> <out_path>")  — every gate green
+      (False, "FAIL <Gate>: <error>")                — first failure
+    """
+    out_path_str = str(out_path)
+    handle_fd, tmp_spec = tempfile.mkstemp(
+        prefix="flashx_build_", suffix=".json"
+    )
+    os.close(handle_fd)
+    try:
+        ok, message = check(script_path, out=tmp_spec)
+        if not ok:
+            return False, message
+        try:
+            _compile_rts(tmp_spec, out_path_str)
+        except Exception as exc:
+            # fail-closed: ToolchainError (absent binaries) and any
+            # compile step failure land here; nothing partial remains.
+            return False, f"FAIL {type(exc).__name__}: {exc}"
+        match = re.match(r"^OK (\d+)/(\d+)$", message)
+        if match is None:
+            return False, (
+                f"FAIL InternalError: unexpected check verdict {message!r}"
+            )
+        pages, widgets = match.group(1), match.group(2)
+        return True, f"OK {pages}/{widgets} -> {out_path_str}"
+    finally:
+        if os.path.exists(tmp_spec):
+            os.unlink(tmp_spec)
+
+
 def main(argv=None) -> int:
     """Entry point for `python3 -m flashx_author`; returns the exit code."""
     parser = argparse.ArgumentParser(
@@ -988,9 +1072,43 @@ def main(argv=None) -> int:
         "--out", default=None,
         help="also write the emitted spec bytes to this path",
     )
+    parser_describe = subparsers.add_parser(
+        "describe",
+        help="print the live authoring contract (limits, prefixes)",
+    )
+    parser_describe.add_argument(
+        "--json", action="store_true",
+        help="emit sorted deterministic JSON (indent=2) instead of "
+             "readable key=value lines",
+    )
+    parser_build = subparsers.add_parser(
+        "build",
+        help="gate an authoring script and compile it to a .rts.png",
+    )
+    parser_build.add_argument("script", help="path to an authoring script")
+    parser_build.add_argument(
+        "--out", required=True,
+        help="path of the .rts.png to write (fail-closed: never a "
+             "partial output)",
+    )
     args = parser.parse_args(argv)
     if args.command == "check":
         ok, message = check(args.script, out=args.out)
+        print(message)
+        return 0 if ok else 1
+    if args.command == "describe":
+        contract = describe_contract()
+        if args.json:
+            print(json.dumps(contract, indent=2, sort_keys=True))
+        else:
+            for key in sorted(contract):
+                value = contract[key]
+                if isinstance(value, dict):
+                    value = json.dumps(value, sort_keys=True)
+                print(f"{key}={value}")
+        return 0
+    if args.command == "build":
+        ok, message = build_rts(args.script, args.out)
         print(message)
         return 0 if ok else 1
     parser.print_usage()
