@@ -546,13 +546,14 @@ class Page:
             label: (slots[label], NAV_BAR_Y, NAV_TAB_W, NAV_BAR_H)
             for label in tabs
         }
+        author = self._author
         for label, r in rects.items():
             x, y, w, h = r
             if (x < 0 or y < 0 or w <= 0 or h <= 0
-                    or x + w > MAILBOX_MAX or y + h > MAILBOX_MAX):
+                    or x + w > author.w or y + h > author.h):
                 raise AuthorMailboxError(
-                    f"nav_bar slot for {label!r} {r!r} violates the "
-                    f"{MAILBOX_MAX} mailbox law"
+                    f"nav_bar slot for {label!r} {r!r} exceeds "
+                    f"Author({author.w}, {author.h}) bounds"
                 )
         labels = list(rects)
         for i in range(len(labels)):
