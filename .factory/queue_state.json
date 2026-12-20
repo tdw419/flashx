@@ -223,6 +223,17 @@
       "claimed_at": "2026-12-20T02:29:43.038877+00:00",
       "landed_at": "2026-12-20T02:39:46.435598+00:00",
       "commit": "a17fc895e3b0"
+    },
+    "rung021": {
+      "status": "OPEN",
+      "title": "flashx_author check CLI + AUTHOR_SDK_EXAMPLES (packaging the SDK for real use)",
+      "ticket": ".factory/tickets/rung021.md",
+      "receipt": ".factory/receipts/rung021_RECEIPT.md",
+      "claimed_by": null,
+      "opened": "2026-12-20T04:01:08.793032+00:00",
+      "claimed_at": null,
+      "landed_at": null,
+      "commit": null
     }
   },
   "infra_notes": [],

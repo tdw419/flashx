@@ -129,3 +129,28 @@ through the SDK is the acceptance proof for Tier 1.
   through export_pixel_page.write_spec byte-identically to a
   hand-built spec.
 - docs: worked example from the zone_manager geometry (verified rects).
+
+## Cross-lane handoff package (prepared 2026-12-19, Tier 3)
+
+Ready for geometry_os_glyph pickup — flashx side is DONE and frozen
+until the consumer lands:
+
+- Golden artifact: tests/_fixtures/rung019_zone_manager_golden.json
+  (3 pages / 24 widgets, every widget carrying "color").
+- Wire contract (PINNED, rung018): widget color = "color": [r, g, b],
+  ints 0-255, ABSENT when unset. No other color channel exists in the
+  spec; "fill" never appears (Shape.fill is deliberately NOT emitted —
+  zero-churn law).
+- Optional oracle hook contract: FLASHX_SPATIAL_ORACLE (env or ctor
+  arg) — currently a callable or 'module:attr' string invoked as
+  oracle(rects) per page at write_spec time; a geometry_os-published
+  subprocess contract can slot in without touching flashx callers.
+- Live-compile branch: tests/test_author_dogfood.py compile smoke runs
+  the real toolchain when FLASHX_GLYPH_REPO points at it (guarded
+  two-branch, no skips).
+- Consumer asks: (1) render widget color at tile emission; (2) publish
+  the oracle subprocess contract if geometry_os wants the gate to be
+  authoritative. Both need that lane's GO — kernels are frozen.
+
+## EOF-marker: everything above is adjudicated; Arc 2 capture pass and
+## cross-lane execution are the remaining human-gated items.
