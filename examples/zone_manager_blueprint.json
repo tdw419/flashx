@@ -1,0 +1,44 @@
+{
+  "width": 255,
+  "height": 200,
+  "nav_tabs": ["STATUS", "ZONES", "LOG"],
+  "nav_colors": {
+    "active": [46, 139, 87],
+    "sibling": [105, 105, 105]
+  },
+  "pages": [
+    {
+      "name": "status",
+      "active_tab": "STATUS",
+      "widgets": [
+        {"type": "header", "text": "STATUS OVERVIEW", "rect": [8, 26, 110, 12], "color": [25, 42, 86]},
+        {"type": "card", "text": "PANEL A", "rect": [8, 42, 60, 80], "color": [60, 60, 60]},
+        {"type": "card", "text": "PANEL B", "rect": [72, 42, 60, 80], "color": [80, 80, 80]},
+        {"type": "button", "text": "REFRESH", "action": "api:status.refresh", "rect": [8, 130, 50, 16], "color": [178, 34, 34]},
+        {"type": "text", "text": "ZONE MANAGER V1", "rect": [8, 186, 120, 12], "color": [220, 220, 220]}
+      ]
+    },
+    {
+      "name": "zones",
+      "active_tab": "ZONES",
+      "widgets": [
+        {"type": "header", "text": "ZONES LIST", "rect": [8, 26, 110, 12], "color": [25, 42, 86]},
+        {"type": "card", "text": "ZONE ALPHA", "rect": [8, 42, 60, 80], "color": [60, 60, 60]},
+        {"type": "card", "text": "ZONE BETA", "rect": [72, 42, 60, 80], "color": [80, 80, 80]},
+        {"type": "button", "text": "SCAN", "action": "api:zones.scan", "rect": [8, 130, 50, 16], "color": [34, 139, 34]},
+        {"type": "text", "text": "ZONE MANAGER V1", "rect": [8, 186, 120, 12], "color": [220, 220, 220]}
+      ]
+    },
+    {
+      "name": "log",
+      "active_tab": "LOG",
+      "widgets": [
+        {"type": "header", "text": "LOG TAIL", "rect": [8, 26, 110, 12], "color": [25, 42, 86]},
+        {"type": "card", "text": "LOG WINDOW", "rect": [8, 42, 60, 80], "color": [60, 60, 60]},
+        {"type": "card", "text": "LOG FILTER", "rect": [72, 42, 60, 80], "color": [80, 80, 80]},
+        {"type": "button", "text": "EXPORT", "action": "api:log.export", "rect": [8, 130, 50, 16], "color": [25, 25, 112]},
+        {"type": "text", "text": "ZONE MANAGER V1", "rect": [8, 186, 120, 12], "color": [220, 220, 220]}
+      ]
+    }
+  ]
+}
