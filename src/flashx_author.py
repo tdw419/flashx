@@ -58,6 +58,7 @@ from __future__ import annotations
 import argparse
 import importlib
 import importlib.util
+import inspect
 import json
 import os
 import re
@@ -1476,6 +1477,148 @@ def describe_contract() -> dict:
     }
 
 
+def render_agent_contract() -> str:
+    """Render the docs/AGENT_CONTRACT.md content (rung033).
+
+    Generated LIVE from describe_contract() (never duplicated
+    literals), inspect.signature() over the helper methods, the
+    fail-closed error taxonomy and one pinned worked example whose
+    verdict is re-verified against the live gates. Hermetic: stdlib
+    only, no toolchain, no network. Ends with exactly one trailing
+    newline so
+
+        python3 -m flashx_author contract > docs/AGENT_CONTRACT.md
+
+    regenerates the byte-exact file; the drift-pin test asserts the
+    file EQUALS this render, so regeneration is a command and a hand
+    edit always fails the suite.
+    """
+    contract = describe_contract()
+    lines: List[str] = []
+    add = lines.append
+    add("FLASHX AUTHOR AGENT CONTRACT (rung033)")
+    add("Generated LIVE from flashx_author.describe_contract() + inspect —")
+    add("DO NOT hand-edit this file. Regenerate with:")
+    add("    python3 -m flashx_author contract > docs/AGENT_CONTRACT.md")
+    add("")
+    add("## Gate limits (live constants)")
+    for key in (
+        "mailbox_max", "win_w", "win_h", "max_widgets",
+        "max_widgets_per_page", "max_actions", "max_api_endpoints",
+        "pool_cap", "max_clr", "color_format",
+    ):
+        add(f"{key}={contract[key]}")
+    add("")
+    add("## Widget type prefixes (live)")
+    for key in ("type_by_prefix", "prefix_by_type"):
+        items = " ".join(
+            f"{name}={value}" for name, value in sorted(contract[key].items())
+        )
+        add(f"{key}: {items}")
+    add("")
+    add("## Helper signatures (live via inspect)")
+    for label, obj in (
+        ("Author", Author),
+        ("Author.scaffold", Author.scaffold),
+        ("author.page", Author.page),
+        ("author.plan", Author.plan),
+        ("author.write_spec", Author.write_spec),
+        ("author.budget", Author.budget),
+        ("page.widget", Page.widget),
+        ("page.nav_bar", Page.nav_bar),
+        ("page.footer_band", Page.footer_band),
+        ("row", row),
+        ("column", column),
+        ("grid", grid),
+    ):
+        sig = inspect.signature(obj)
+        text = f"{label}{sig}"
+        if label.startswith("author.") or label.startswith("page."):
+            text = text.replace("(self, ", "(", 1).replace("(self)", "()", 1)
+        add(text)
+    add("")
+    add("## Wire formats")
+    add("name = prefix__TEXT__action  (TEXT ASCII, no '____' inside)")
+    add("action = ^(page|api):[A-Za-z0-9_.-]+$")
+    add("rect = (x, y, w, h) with 0 <= x, x + w <= min(win_w, mailbox_max)")
+    add("                   and 0 <= y, y + h <= min(win_h, mailbox_max)")
+    add("color = [r, g, b] ints 0-255, omitted from the wire when None")
+    add("spec = one 'pages' layer, keyframe k-1 = page k (keyframe-REPLACE)")
+    add("")
+    add("## Failure taxonomy (fail-closed; first failing gate wins)")
+    for name, note in (
+        ("AuthorNamingError", "bad text/action/type/name"),
+        ("AuthorMailboxError", "rect outside the mailbox/win bounds"),
+        ("AuthorPageError", "page law / duplicate first-tab target"),
+        ("AuthorGeometryError", "per-page AABB overlap"),
+        ("AuthorCapError", "tenant caps exceeded"),
+        ("AuthorTargetError", "dangling page:<unknown> at write_spec()"),
+        ("AuthorPoolError", "text + endpoint pool overflow"),
+        ("AuthorClearRectError", "clear_rect law violated"),
+        ("ToolchainError", "external compile toolchain absent (build only)"),
+    ):
+        if name != "ToolchainError" and not isinstance(
+            globals().get(name), type
+        ):
+            raise RuntimeError(f"stale agent-contract taxonomy: {name}")
+        add(f"{name}: {note}")
+    add("")
+    add("## Worked example (pinned)")
+    add("from flashx_author import Author")
+    add("")
+    add("def build():")
+    add("    a = Author(240, 240)")
+    add('    page = a.page("status")')
+    add('    page.nav_bar(tabs=["status"], active="status")')
+    add('    page.widget("text", "hello", rect=(8, 40, 224, 14))')
+    add("    return a")
+    add("")
+    add("# python3 -m flashx_author check script.py  ->  OK 1/2")
+    add("# python3 -m flashx_author build script.py --out out.rts.png")
+    return "\n".join(lines) + "\n"
+
+
+def _render_script_preview(script_path) -> str:
+    """Hermetic preview engine behind the rung033 --preview flags.
+
+    The emitted spec is produced IN-PROCESS via Author.write_spec() to
+    a temp file and rendered by flashx_author_preview.render_spec_ascii
+    — the external toolchain seam (_compile_rts /
+    flashx_ir.export_pixel_page.compile_rts) is NEVER touched, so
+    `check --preview` works on a machine with no Rust toolchain at all.
+    """
+    script_path = str(script_path)
+    script_spec = importlib.util.spec_from_file_location(
+        "_flashx_preview_script", script_path
+    )
+    if script_spec is None or script_spec.loader is None:
+        raise ValueError(f"cannot load script {script_path!r}")
+    module = importlib.util.module_from_spec(script_spec)
+    script_spec.loader.exec_module(module)
+    build = getattr(module, "build", None)
+    if not callable(build):
+        raise TypeError("script must define a module-level build()")
+    author = build()
+    if not isinstance(author, Author):
+        raise TypeError(
+            f"build() returned {type(author).__name__}, expected Author"
+        )
+    handle_fd, tmp_path = tempfile.mkstemp(
+        prefix="flashx_preview_", suffix=".json"
+    )
+    os.close(handle_fd)
+    try:
+        author.write_spec(tmp_path)
+        with open(tmp_path, "r", encoding="utf-8") as handle:
+            spec = json.load(handle)
+    finally:
+        if os.path.exists(tmp_path):
+            os.unlink(tmp_path)
+    import flashx_author_preview
+
+    return flashx_author_preview.render_spec_ascii(spec)
+
+
 def build_rts(script_path, out_path) -> Tuple[bool, str]:
     """Gate an authoring script and compile it to a .rts.png.
 
@@ -1544,6 +1687,22 @@ def main(argv=None) -> int:
         help="emit a structured JSON verdict on stdout in BOTH outcomes "
              "(rung031: an AI parser never falls back to prose on exit 1)",
     )
+    parser_check.add_argument(
+        "--preview", action="store_true",
+        help="after a successful check, print the deterministic ASCII "
+             "preview of every page (rung033: HERMETIC — rendered from "
+             "the in-process spec, never from compile_rts, so it works "
+             "with no Rust toolchain)",
+    )
+    parser_contract = subparsers.add_parser(
+        "contract",
+        help="print the generated agent contract (rung033)",
+    )
+    parser_contract.add_argument(
+        "--out", default=None,
+        help="also write the contract bytes to this path (e.g. "
+             "docs/AGENT_CONTRACT.md); stdout always gets the bytes",
+    )
     parser_describe = subparsers.add_parser(
         "describe",
         help="print the live authoring contract (limits, prefixes)",
@@ -1563,6 +1722,11 @@ def main(argv=None) -> int:
         help="path of the .rts.png to write (fail-closed: never a "
              "partial output)",
     )
+    parser_build.add_argument(
+        "--preview", action="store_true",
+        help="after a successful compile, print the deterministic ASCII "
+             "preview of every page (rung033)",
+    )
     args = parser.parse_args(argv)
     if args.command == "check":
         ok, message, budget, info = _check_detailed(
@@ -1577,7 +1741,16 @@ def main(argv=None) -> int:
             print(message)
             if ok and args.budget:
                 print(json.dumps(budget, sort_keys=True))
+        if ok and args.preview:
+            sys.stdout.write(_render_script_preview(args.script))
         return 0 if ok else 1
+    if args.command == "contract":
+        rendered = render_agent_contract()
+        sys.stdout.write(rendered)
+        if args.out is not None:
+            with open(str(args.out), "w", encoding="utf-8") as handle:
+                handle.write(rendered)
+        return 0
     if args.command == "describe":
         contract = describe_contract()
         if args.json:
@@ -1592,6 +1765,8 @@ def main(argv=None) -> int:
     if args.command == "build":
         ok, message = build_rts(args.script, args.out)
         print(message)
+        if ok and args.preview:
+            sys.stdout.write(_render_script_preview(args.script))
         return 0 if ok else 1
     parser.print_usage()
     return 2
