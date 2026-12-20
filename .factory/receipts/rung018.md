@@ -29,3 +29,12 @@ pytest -q
 ## What this does NOT prove (proof-limiting section)
 - Worktree-gated tests only; no live comparison against the original application (clean-room: this builder context has no reference access; side-by-side verification is an operator pass).
 - Perceptual/visual quality is not measured by pytest; visual rungs need the SSIM+pixel-diff pass before milestone promotion.
+
+## Semantic review addendum (2026-12-19, operator-adjudicated relay audit)
+
+PASS: all 6 gates verified in code; zero-churn color confirmed
+(model.py:254-310, export_pixel_page.py:202-210); byte-identical golden
+master proven. Findings 1-2 FIXED in 3cd5010 (validation-before-mutation;
+real pageN-fallback test; callable oracle-hook invocation + rejection).
+Finding 3 (first-tab depth order for multi-page tab bars) recorded as an
+authoring note for the Arc 2 dogfood rung. Status: SEMANTIC-REVIEWED.

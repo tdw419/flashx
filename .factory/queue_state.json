@@ -201,6 +201,17 @@
       "claimed_at": "2026-12-20T00:41:43.076726+00:00",
       "landed_at": "2026-12-20T00:51:53.380983+00:00",
       "commit": "41e9e1f142a7"
+    },
+    "rung019": {
+      "status": "OPEN",
+      "title": "Arc 2 dogfood: zone_manager-style fixture rebuilt through flashx_author (Tier 1 acceptance proof)",
+      "ticket": ".factory/tickets/rung019.md",
+      "receipt": ".factory/receipts/rung019_RECEIPT.md",
+      "claimed_by": null,
+      "opened": "2026-12-20T01:34:51.044592+00:00",
+      "claimed_at": null,
+      "landed_at": null,
+      "commit": null
     }
   },
   "infra_notes": [],
