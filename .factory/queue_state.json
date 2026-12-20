@@ -225,15 +225,15 @@
       "commit": "a17fc895e3b0"
     },
     "rung021": {
-      "status": "IN_PROGRESS",
+      "status": "LANDED",
       "title": "flashx_author check CLI + AUTHOR_SDK_EXAMPLES (packaging the SDK for real use)",
       "ticket": ".factory/tickets/rung021.md",
       "receipt": ".factory/receipts/rung021_RECEIPT.md",
       "claimed_by": "flashx-builder",
       "opened": "2026-12-20T04:01:08.793032+00:00",
       "claimed_at": "2026-12-20T04:11:43.157963+00:00",
-      "landed_at": null,
-      "commit": null
+      "landed_at": "2026-12-20T04:20:35.116597+00:00",
+      "commit": "2cbd73e522a6"
     }
   },
   "infra_notes": [],
