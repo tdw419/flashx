@@ -269,15 +269,15 @@
       "commit": "e50ed155f9ee"
     },
     "rung025": {
-      "status": "IN_PROGRESS",
+      "status": "LANDED",
       "title": "flashx_author CLI: build (.rts.png one-command wrapper) + describe (--json live gate introspection)",
       "ticket": ".factory/tickets/rung025.md",
       "receipt": ".factory/receipts/rung025_RECEIPT.md",
       "claimed_by": "flashx-builder",
       "opened": "2026-12-20T04:50:01.000000+00:00",
       "claimed_at": "2026-12-20T07:39:43.097671+00:00",
-      "landed_at": null,
-      "commit": null
+      "landed_at": "2026-12-20T07:44:57.177697+00:00",
+      "commit": "6198cee5731b"
     },
     "rung026": {
       "status": "OPEN",
