@@ -133,6 +133,34 @@ else:
             with pytest.raises(AuthorPageError):
                 a.page("MIRROR").nav_bar(TABS, "STATUS")
 
+        def test_nav_bar_failing_sibling_leaves_no_residue():
+            """Atomicity: a failing sibling must not leave the active tab
+            placed or the first-tab target claimed (validation runs
+            BEFORE the first placement)."""
+            a = Author(255, 255)
+            p = a.page("STATUS")
+            # overlapping sibling slots (ZONES collides with STATUS)
+            with pytest.raises(AuthorGeometryError):
+                p.nav_bar(
+                    TABS, "STATUS",
+                    x_slots={"STATUS": 8, "ZONES": 8, "LOG": 60},
+                )
+            assert p.widgets == [] and p.first_tab_target is None
+            assert a._sym_seq == 0  # no symbols leaked into the library
+            # duplicate labels: refused atomically
+            p2 = a.page("ZONES")
+            with pytest.raises(AuthorPageError):
+                p2.nav_bar(["STATUS", "STATUS", "LOG"], "STATUS")
+            assert p2.widgets == [] and p2.first_tab_target is None
+            # invalid sibling_color: refused atomically
+            p3 = a.page("LOG")
+            with pytest.raises(AuthorError):
+                p3.nav_bar(TABS, "STATUS", sibling_color=(999, 0, 0))
+            assert p3.widgets == [] and p3.first_tab_target is None
+            # valid retry after every failure path succeeds fully
+            placed = p.nav_bar(TABS, "STATUS")
+            assert len(placed) == 3 and p.first_tab_target == "status"
+
         # ------------------------------------------------------------------
         # 2. static default action: self-referencing boilerplate
         # ------------------------------------------------------------------

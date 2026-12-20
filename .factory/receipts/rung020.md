@@ -29,3 +29,15 @@ pytest -q
 ## What this does NOT prove (proof-limiting section)
 - Worktree-gated tests only; no live comparison against the original application (clean-room: this builder context has no reference access; side-by-side verification is an operator pass).
 - Perceptual/visual quality is not measured by pytest; visual rungs need the SSIM+pixel-diff pass before milestone promotion.
+
+## Semantic review addendum (2026-12-19, operator-adjudicated relay audit)
+
+PASS: nav_bar active-first + fixed slots verified; static action=None
+default mirrors the emitter's own k-th distinct / pageN fallback exactly;
+flow helpers pure-arithmetic with gates as referee; behavior-neutral
+golden proof (full zone_manager rebuild through sugar == rung019 golden
+bytes). Hygiene nit (nav_bar partial-placement residue on failing
+siblings) FIXED pre-review-close: atomicity pre-check validates
+duplicates, mailbox bounds, slot overlap, and colors BEFORE the first
+placement, with a residue regression test covering all three failure
+paths + retry. Status: SEMANTIC-REVIEWED.

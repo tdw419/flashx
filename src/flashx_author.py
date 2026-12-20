@@ -530,6 +530,38 @@ class Page:
                 )
             slots = {label: x_slots[label] for label in tabs}
 
+        # ATOMICITY pre-check (validation-before-mutation): validate
+        # duplicates, mailbox bounds, slot overlap, and colors BEFORE the
+        # first placement — a failing sibling must leave no residue (no
+        # placed active tab, no claimed first_tab_target).
+        if len(set(tabs)) != len(tabs):
+            raise AuthorPageError(
+                f"nav_bar tabs contain duplicate labels: {list(tabs)!r}"
+            )
+        rects = {
+            label: (slots[label], NAV_BAR_Y, NAV_TAB_W, NAV_BAR_H)
+            for label in tabs
+        }
+        for label, r in rects.items():
+            x, y, w, h = r
+            if (x < 0 or y < 0 or w <= 0 or h <= 0
+                    or x + w > MAILBOX_MAX or y + h > MAILBOX_MAX):
+                raise AuthorMailboxError(
+                    f"nav_bar slot for {label!r} {r!r} violates the "
+                    f"{MAILBOX_MAX} mailbox law"
+                )
+        labels = list(rects)
+        for i in range(len(labels)):
+            for j in range(i + 1, len(labels)):
+                if _overlap(rects[labels[i]], rects[labels[j]]):
+                    raise AuthorGeometryError(
+                        f"nav_bar slots for {labels[i]!r} and "
+                        f"{labels[j]!r} overlap ({rects[labels[i]]!r} vs "
+                        f"{rects[labels[j]]!r})"
+                    )
+        _check_color(active_color if active_color is not None else color)
+        _check_color(sibling_color if sibling_color is not None else color)
+
         placed = []
         placed.append(self.widget(
             "tab", active, "page:" + active.lower(),
