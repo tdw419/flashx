@@ -88,6 +88,7 @@ __all__ = [
     "AuthorCapError",
     "AuthorTargetError",
     "AuthorPoolError",
+    "AuthorClearRectError",
     "Author",
     "Page",
     "Widget",
@@ -127,6 +128,11 @@ POOL_CAP = 1024
 # off-screen. WIN_W=256 / WIN_H=200.
 WIN_W = 256
 WIN_H = 200
+# rung024 compiler parity: cross-page damage-clear cap. For each page,
+# every widget rect on an OTHER page not contained in any rect of THIS
+# page needs a clear rect; the compiler refuses a page needing more
+# than 8 (pixel_page_compile.py:297-309).
+MAX_CLR = 8
 
 # ----------------------------------------------------------------------
 # rung020 Tier 2 sugar constants (nav bar band; Y/size are SHARED so a
@@ -188,6 +194,10 @@ class AuthorPoolError(AuthorMailboxError):
     """The document's text-pool bytes exceed the compiler's POOL_CAP."""
 
 
+class AuthorClearRectError(AuthorGeometryError):
+    """A page needs more cross-page damage-clear rects than MAX_CLR."""
+
+
 # ----------------------------------------------------------------------
 # helpers
 # ----------------------------------------------------------------------
@@ -196,6 +206,19 @@ def _overlap(a: Tuple[int, int, int, int], b: Tuple[int, int, int, int]) -> bool
     ax, ay, aw, ah = a
     bx, by, bw, bh = b
     return ax < bx + bw and bx < ax + aw and ay < by + bh and by < ay + ah
+
+
+# ----------------------------------------------------------------------
+# rung024: exact mirror of the compiler's subset rule
+# (pixel_page_compile.py:297-309). Boundary equality COUNTS as covered
+# (>= / <=); rects are never deduplicated or merged — every rect r in
+# `others` not contained in any rect s in `mine` is one clear rect.
+# ----------------------------------------------------------------------
+def _subset(r, s) -> bool:
+    """True iff rect r is contained in rect s (compiler subset semantics)."""
+    return (r["x"] >= s["x"] and r["y"] >= s["y"]
+            and r["x"] + r["w"] <= s["x"] + s["w"]
+            and r["y"] + r["h"] <= s["y"] + s["h"])
 
 
 def _check_color(color) -> Optional[Color]:
@@ -699,6 +722,30 @@ class Author:
             raise AuthorError(f"spatial oracle {spec!r} is not callable")
         return fn
 
+    # ------------------------------------------------------------------
+    def clear_rect_counts(self) -> List[int]:
+        """Per-page cross-page damage-clear counts (compiler parity).
+
+        Mirrors pixel_page_compile.py:297-309 EXACTLY: for page pi, a
+        record is a widget rect dict (x, y, w, h, page); the clear rects
+        of pi are every record r on an OTHER page that is not contained
+        (subset) in any record s of page pi. No dedup, no merge — one
+        integer per page, len(pages) entries, pure and deterministic.
+        """
+        records = [
+            {"x": wd.rect[0], "y": wd.rect[1], "w": wd.rect[2], "h": wd.rect[3],
+             "page": pi}
+            for pi, page in enumerate(self.pages)
+            for wd in page.widgets
+        ]
+        counts: List[int] = []
+        for pi in range(len(self.pages)):
+            mine = [r for r in records if r["page"] == pi]
+            others = [r for r in records if r["page"] != pi]
+            clr = [r for r in others if not any(_subset(r, s) for s in mine)]
+            counts.append(len(clr))
+        return counts
+
     def _run_gates(self) -> None:
         """Every gate, re-run over the finished document (write_spec leg)."""
         if not self.pages:
@@ -798,6 +845,19 @@ class Author:
                 f"(all widget text + 'api:' endpoint names; "
                 f"pixel_page_compile.py:60/:253)"
             )
+
+        # gate 5d (rung024): cross-page damage-clear cap. The compiler
+        # refuses a page whose widgets need more than MAX_CLR clear
+        # rects over other pages' rects (pixel_page_compile.py:297-309)
+        # — a 3-page doc with distinct footprints passed every earlier
+        # gate and crashed the compiler with e.g. "10 > 8".
+        for pi, count in enumerate(self.clear_rect_counts()):
+            if count > MAX_CLR:
+                raise AuthorClearRectError(
+                    f"page {pi} ({self.pages[pi].name!r}): {count} clear "
+                    f"rects from other pages exceed MAX_CLR={MAX_CLR} "
+                    f"(pixel_page_compile.py:297-309)"
+                )
 
         # gate 1 (write_spec leg): dangling page:<unknown> targets.
         # Mirror the emitter's page-naming EXACTLY: the k-th distinct
