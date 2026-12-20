@@ -494,6 +494,30 @@ class Page:
                 fix="match ^(page|api):[A-Za-z0-9_.-]+$",
             )
 
+        # -- gate 1d (rung032): planned-target early warning -----------
+        # plan() declares the page:<target> set the document WILL
+        # contain; once declared, a page:<x> action whose target is
+        # neither planned nor already-defined fails HERE — the earliest
+        # error — instead of at write_spec. write_spec's dangling-target
+        # gate stays active and fail-closed (plan() is an early warning,
+        # never a bypass: a planned page never built still fails at
+        # write_spec). No plan declared -> this check is a no-op and
+        # documents behave exactly as before rung032.
+        if action.startswith("page:") and author._plan_targets is not None:
+            target = action[len("page:"):]
+            if (target not in author._plan_targets
+                    and target not in author._defined_page_targets()):
+                raise AuthorTargetError(
+                    f"widget {text!r}: target page:{target} is neither "
+                    f"in the declared plan "
+                    f"{sorted(author._plan_targets)} nor an "
+                    f"already-defined page "
+                    f"({sorted(author._defined_page_targets())})",
+                    gate="target",
+                    fix="declare the target in plan() or point "
+                        "page:<t> at a planned/defined page",
+                )
+
         # -- gate 3: mailbox at call time ------------------------------
         if not isinstance(rect, (tuple, list)) or len(rect) != 4:
             raise AuthorMailboxError(
@@ -844,6 +868,10 @@ class Author:
         self._layer = Layer(name="pages")
         self._doc.scene.layers.append(self._layer)
         self._tab_targets: set = set()
+        # rung032: declared plan targets (page:<t> names the document
+        # WILL contain) — None means NO plan was declared and the
+        # widget() call-time target check is a no-op.
+        self._plan_targets: Optional[set] = None
         self._actions: set = set()
         self._api_endpoints: set = set()
         self._sym_seq = 0
@@ -880,6 +908,95 @@ class Author:
         page = Page(self, name)
         self.pages.append(page)
         return page
+
+    # ------------------------------------------------------------------
+    def _defined_page_targets(self) -> set:
+        """Page targets the emitter has named SO FAR (rung032).
+
+        Mirror of the emitter's page-naming law, evaluated against the
+        CURRENT author state: the k-th distinct claimed first-tab target
+        names the k-th page; every page additionally carries its pageN
+        fallback name. Used by the widget() call-time plan check; the
+        write_spec dangling-target gate re-derives its own list and
+        remains the fail-closed backstop.
+        """
+        targets = set()
+        for fi, page in enumerate(self.pages):
+            targets.add(
+                page.first_tab_target
+                if page.first_tab_target is not None
+                else f"page{fi + 1}"
+            )
+        return targets
+
+    # ------------------------------------------------------------------
+    def plan(self, targets) -> "Author":
+        """Declare the page:<target> set this document WILL contain.
+
+        targets: non-empty sequence of non-empty str page targets. Once
+        declared, widget() rejects (AuthorTargetError, at CALL time) a
+        page:<x> action whose target is neither planned nor an
+        already-defined page — the earliest error instead of a
+        write_spec surprise. plan() is an early warning ONLY: the
+        write_spec dangling-target gate stays active and fail-closed,
+        so a planned page that is never built still fails at
+        write_spec. Calling plan() is optional; without it, behavior is
+        exactly as before rung032. Returns self.
+        """
+        if (not isinstance(targets, (list, tuple, set, frozenset))
+                or not targets
+                or not all(isinstance(t, str) and t for t in targets)):
+            raise AuthorTargetError(
+                f"plan targets must be a non-empty sequence of non-empty "
+                f"str page targets, got {targets!r}",
+                gate="target",
+                fix="pass plan([...]) the page target names you will build",
+            )
+        self._plan_targets = set(targets)
+        return self
+
+    # ------------------------------------------------------------------
+    @classmethod
+    def scaffold(cls, pages, *, title=None, **author_kwargs) -> "Author":
+        """Multi-page skeleton factory (rung032): nav_bar + hdr per page.
+
+        pages: non-empty sequence of distinct non-empty str page names.
+        For each page the scaffold emits nav_bar(tabs=pages,
+        active=name) plus ONE hdr widget (its text is `title`, or the
+        page name when title is None). Guardrail (relay-pinned):
+        defaults to Author(255, WIN_H) with WIN_H=200 — NOT (255, 255)
+        — so scaffolded footer_band() calls never trip rung023's
+        visible-window gate; w/h may still be overridden explicitly via
+        author_kwargs. Everything lands through the normal widget()
+        path, so every cap and gate applies unchanged (no bypass).
+        Returns the Author for further edits.
+        """
+        if (not isinstance(pages, (list, tuple)) or not pages
+                or not all(isinstance(p, str) and p for p in pages)):
+            raise AuthorPageError(
+                f"scaffold pages must be a non-empty sequence of non-empty "
+                f"str page names, got {pages!r}",
+                gate="page",
+                fix="pass a non-empty sequence of distinct page names",
+            )
+        if title is not None and (not isinstance(title, str) or not title):
+            raise AuthorNamingError(
+                f"scaffold title must be None or a non-empty str, "
+                f"got {title!r}",
+                gate="naming",
+                fix="pass title as a non-empty str or leave it None",
+            )
+        w = author_kwargs.pop("w", 255)
+        h = author_kwargs.pop("h", WIN_H)
+        author = cls(w, h, **author_kwargs)
+        hdr_rect = (NAV_TAB_X0, NAV_BAR_Y + NAV_BAR_H + 4, 80, 12)
+        for name in pages:
+            page = author.page(name)
+            page.nav_bar(pages, name)
+            page.widget(
+                "hdr", title if title is not None else name, rect=hdr_rect
+            )
+        return author
 
     # ------------------------------------------------------------------
     def _oracle(self):
