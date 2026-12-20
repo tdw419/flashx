@@ -67,13 +67,33 @@ Author-time gates (each maps to an existing fail-closed law):
   completeness; keyframe REPLACE semantics wrapped in page-scoped
   helpers so authors never hand-build frame N deltas.
 - mailbox: rect validated against 255-bounds at widget() call time.
-- geometry legality: run containment + PER-PAGE disjointness checks at
-  author time (call the external oracle as a subprocess gate; refuse
-  write_spec() on failure). Per-page, not global — the global pass
-  false-fails multi-page docs.
-- color: carried on the IR (PlacedInstance or symbol fill) and emitted
-  as an OPTIONAL spec field — ignored by current consumers, so landing
-  it is safe; lighting it up is the consumer's change.
+- geometry legality: BUILT-IN pure-Python gate inside flashx_author.py —
+  containment + per-page AABB disjointness (exact for axis-aligned
+  widget rects, hermetic, zero deps). No external dependency: the
+  external spatial_oracle has NO published subprocess contract, so it
+  is an OPTIONAL pluggable hook (`FLASHX_SPATIAL_ORACLE` env / ctor
+  arg) wired only when geometry_os publishes one. Tests stay hermetic
+  and skip-free (no skip-on-missing-binary branches — two-branch
+  guards with real assertions if ever needed).
+- color: carried as `PlacedInstance.color: Optional[Color] = None`
+  (model.py) — omitted from to_dict() and _emit_widget() when None,
+  the exact zero-churn pattern of PlacedInstance.name (rung013). DO
+  NOT emit Shape.fill (mandatory on every Shape — would break
+  byte-parity of every existing hand-built doc against the SWF
+  route). Wire format pinned NOW: JSON array `[r, g, b]`, ints
+  0-255, key "color". Consumer rendering (geometry_os_glyph) is the
+  separate cross-lane change.
+- tenant caps enforced at author time: max 32 widgets per page,
+  16 actions total, 8 api: endpoints — closes the remaining
+  compile-time overflow class (~15 lines).
+- widget() argument validation (contract-name edge cases from
+  _parse_widget_name, export_pixel_page.py:132-166): reject "__"
+  inside text or action; reject non-ASCII text (the isascii law,
+  line 145); normalize friendly type aliases to contract prefixes
+  via TYPE_BY_PREFIX inverse (button→btn, text→txt, header→hdr,
+  tab→tab, card→card); validate action against
+  ^(page|api):[A-Za-z0-9_.-]+$; reject dangling page:<unknown>
+  targets at write_spec() time.
 
 ### Tier 2 — layout solver (defer)
 
