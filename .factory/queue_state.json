@@ -401,15 +401,15 @@
       "commit": "ee92d90a9712"
     },
     "rung037": {
-      "status": "IN_PROGRESS",
+      "status": "LANDED",
       "title": "flashx -> .glyph BTAB/UI-table exporter (pixel_calc's hand-coded 18x5 BTAB is the measured friction)",
       "ticket": ".factory/tickets/rung037.md",
       "receipt": ".factory/receipts/rung037_RECEIPT.md",
       "claimed_by": "flashx-builder",
       "opened": "2026-12-21T23:34:05.322901+00:00",
       "claimed_at": "2026-12-21T23:44:43.145310+00:00",
-      "landed_at": null,
-      "commit": null
+      "landed_at": "2026-12-21T23:51:48.865822+00:00",
+      "commit": "b6264a6a70f3"
     }
   },
   "infra_notes": [],
