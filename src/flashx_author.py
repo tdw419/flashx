@@ -843,6 +843,139 @@ class Page:
             )
         return (0, y, author.w, height)
 
+    # ------------------------------------------------------------------
+    # rung035 (Deliverable 2): rung447 nesting contract in ONE call.
+    # Every placement routes through widget(), so the full gate stack
+    # (naming, mailbox, per-page AABB disjointness, caps, pool) applies
+    # unchanged — this is pure sugar, no gate is bypassed or relaxed.
+    # ------------------------------------------------------------------
+    _APP_SLOT_BTN_H = 10   # button strip height above the dock
+    _APP_SLOT_GAP = 1      # gap between the strip and the dock rect
+
+    def app_slot(self, app: str, rect, label: Optional[str] = None,
+                 color=None) -> Tuple[Widget, Widget, Widget]:
+        """Emit the rung447 nested-app contract for <app> at dock rect.
+
+        Places exactly the three widgets the geometry_os rung447
+        nested-apps contract requires:
+
+        - btn  'OPEN <label>'   action api:wm.open.<app>
+        - btn  'CLOSE <label>'  action api:wm.close.<app>
+        - card 'SLOT:<app>'     AT rect (the dock slot; the per-page
+          disjointness gate guards it from any future overlap)
+
+        The two buttons share one strip directly ABOVE the dock: each is
+        half the dock width, _APP_SLOT_BTN_H tall, separated by
+        _APP_SLOT_GAP — deterministic, and disjoint from the dock by
+        construction (still re-validated by widget()'s overlap gate).
+
+        label defaults to <app>. <app> must be ASCII and match the
+        action-regex tail rules ^[A-Za-z0-9_.-]+$ with no '__' (the
+        contract separator) — refused at CALL time (AuthorError,
+        gate='app_slot') so a typo that would silently do nothing at
+        runtime never reaches the wire. Returns (open_btn, close_btn,
+        slot_card).
+        """
+        if (not isinstance(app, str) or not app or not app.isascii()
+                or not re.fullmatch(r"[A-Za-z0-9_.-]+", app)
+                or "__" in app):
+            raise AuthorNamingError(
+                f"app_slot app name {app!r} violates the action-regex "
+                f"tail rules: ascii ^[A-Za-z0-9_.-]+$ with no '__' "
+                f"(it names api:wm.open.<app>, api:wm.close.<app> and "
+                f"the SLOT:<app> widget text verbatim)",
+                gate="app_slot",
+                fix="use an ascii app name of [A-Za-z0-9_.-] with no '__'",
+            )
+        if label is None:
+            label = app
+        if (not isinstance(rect, (tuple, list)) or len(rect) != 4
+                or not all(isinstance(v, int) and not isinstance(v, bool)
+                           for v in rect)):
+            raise AuthorMailboxError(
+                f"app_slot rect must be an (x, y, w, h) int 4-tuple, got "
+                f"{rect!r}",
+                gate="app_slot",
+                fix="pass rect=(x, y, w, h) as four ints",
+            )
+        x, y, w, h = rect
+        strip_y = y - self._APP_SLOT_BTN_H - self._APP_SLOT_GAP
+        if strip_y < 0:
+            raise AuthorMailboxError(
+                f"app_slot dock rect {rect!r} leaves no room for the "
+                f"{self._APP_SLOT_BTN_H}px button strip above it "
+                f"(strip would start at y={strip_y})",
+                gate="app_slot",
+                fix=f"place the dock rect at y >= "
+                    f"{self._APP_SLOT_BTN_H + self._APP_SLOT_GAP} or "
+                    f"move it down",
+            )
+        left_w = w // 2
+        open_rect = (x, strip_y, left_w, self._APP_SLOT_BTN_H)
+        close_rect = (x + w - (w - left_w), strip_y, w - left_w,
+                      self._APP_SLOT_BTN_H)
+        # ATOMICITY pre-check (nav_bar pattern; validation-before-
+        # mutation): all three derived rects must clear this page BEFORE
+        # the first placement — a failing card must leave no residue.
+        # widget()'s own gates still run on every placement (no bypass).
+        planned = (
+            ("OPEN " + label, open_rect),
+            ("CLOSE " + label, close_rect),
+            ("SLOT:" + app, (x, y, w, h)),
+        )
+        for text, (px, py, pw, ph) in planned:
+            if px < 0 or py < 0 or pw <= 0 or ph <= 0:
+                raise AuthorMailboxError(
+                    f"app_slot widget {text!r} rect {(px, py, pw, ph)!r} "
+                    f"violates the mailbox law (x, y >= 0, w, h > 0)",
+                    gate="app_slot",
+                    fix="move the dock rect so the button strip and the "
+                        "dock itself stay inside the surface",
+                )
+            if (px + pw > self._author.w
+                    or py + ph > self._author.h):
+                raise AuthorMailboxError(
+                    f"app_slot widget {text!r} rect {(px, py, pw, ph)!r} "
+                    f"exceeds Author({self._author.w}, {self._author.h}) "
+                    f"bounds",
+                    gate="app_slot",
+                    fix="shrink the dock rect or enlarge the Author bounds",
+                )
+            for existing in self.widgets:
+                if _overlap(existing.rect, (px, py, pw, ph)):
+                    raise AuthorGeometryError(
+                        f"app_slot widget {text!r} rect "
+                        f"{(px, py, pw, ph)!r} overlaps "
+                        f"{existing.name!r} rect {existing.rect!r} on "
+                        f"page {self.name!r} (per-page disjointness gate)",
+                        gate="app_slot",
+                        fix="move or resize one widget so the rects are "
+                            "disjoint",
+                    )
+        for i in range(len(planned)):
+            for j in range(i + 1, len(planned)):
+                if _overlap(planned[i][1], planned[j][1]):
+                    raise AuthorGeometryError(
+                        f"app_slot widgets {planned[i][0]!r} and "
+                        f"{planned[j][0]!r} overlap "
+                        f"({planned[i][1]!r} vs {planned[j][1]!r})",
+                        gate="app_slot",
+                        fix="widen the dock rect so the button halves and "
+                            "the dock stay disjoint",
+                    )
+        open_w = self.widget(
+            "btn", "OPEN " + label, "api:wm.open." + app,
+            rect=open_rect, color=color,
+        )
+        close_w = self.widget(
+            "btn", "CLOSE " + label, "api:wm.close." + app,
+            rect=close_rect, color=color,
+        )
+        slot_w = self.widget(
+            "card", "SLOT:" + app, rect=rect, color=color,
+        )
+        return open_w, close_w, slot_w
+
 
 class Author:
     """Authoring entry point: Author(w, h) -> page() -> widget() -> write_spec()."""
@@ -1060,6 +1193,66 @@ class Author:
         return counts
 
     # ------------------------------------------------------------------
+    # rung035 (Deliverable 1): WHICH rects cause the MAX_CLR failure.
+    # Same records/`_subset` logic as clear_rect_counts() (ONE source of
+    # truth, no second validator), but returns the actual uncovered
+    # footprints: deduped by (x, y, w, h), grouped by the tuple of source
+    # pages that carry them, rects sorted, page tuples in document order
+    # (deterministic — error messages must be reproducible for golden
+    # tests and the AI self-correction loop).
+    # ------------------------------------------------------------------
+    def clear_rect_uncovered(self, pi: int) -> List[
+            Tuple[Tuple[str, ...], List[Tuple[int, int, int, int]]]]:
+        """Distinct uncovered rects threatening page pi, by source pages.
+
+        For page pi, a record r on an OTHER page is "uncovered" when it
+        is not contained in any record s of page pi (compiler parity,
+        pixel_page_compile.py:297-309). Returns [(pages, rects), ...]
+        where pages is the ordered tuple of page names carrying the
+        grouped footprints, and rects are the distinct (x, y, w, h)
+        footprints sorted ascending. Identical footprints on different
+        pages dedupe into ONE entry citing every carrying page.
+        """
+        records = [
+            {"x": wd.rect[0], "y": wd.rect[1], "w": wd.rect[2], "h": wd.rect[3],
+             "page": pi}
+            for pi, page in enumerate(self.pages)
+            for wd in page.widgets
+        ]
+        mine = [r for r in records if r["page"] == pi]
+        others = [r for r in records if r["page"] != pi]
+        clr = [r for r in others if not any(_subset(r, s) for s in mine)]
+        by_pages: Dict[Tuple[int, int, int, int], set] = {}
+        for r in clr:
+            key = (r["x"], r["y"], r["w"], r["h"])
+            by_pages.setdefault(key, set()).add(r["page"])
+        groups: Dict[Tuple[int, ...], List[Tuple[int, int, int, int]]] = {}
+        for rect in sorted(by_pages):
+            idxs = tuple(sorted(by_pages[rect]))
+            groups.setdefault(idxs, []).append(rect)
+        return [
+            (tuple(self.pages[i].name for i in idxs), groups[idxs])
+            for idxs in sorted(groups)
+        ]
+
+    def _clear_rect_detail(self, pi: int) -> str:
+        """Rendered 'from <pages>: (rects)' lines for the MAX_CLR error.
+
+        Appended AFTER the stable one-line summary (tests assert its
+        prefix) and BEFORE the fix hint (AuthorError.__str__ appends
+        '(fix: ...)' last). Pure information — no gate semantics.
+        """
+        groups = self.clear_rect_uncovered(pi)
+        if not groups:
+            return ""
+        lines = ["  uncovered rects (deduped; source pages -> footprint):"]
+        for pnames, rects in groups:
+            src = ",".join(f"'{n}'" for n in pnames)
+            rs = ", ".join(f"({x},{y},{w},{h})" for x, y, w, h in rects)
+            lines.append(f"    from {src}: {rs}")
+        return "\n" + "\n".join(lines)
+
+    # ------------------------------------------------------------------
     # rung026: the EXACT pool-byte formula of the rung023 POOL_CAP gate
     # (gate 5c), extracted so budget() and the gate share ONE helper —
     # no text dedup, api: endpoints stripped of the prefix and deduped
@@ -1242,7 +1435,12 @@ class Author:
                 raise AuthorClearRectError(
                     f"page {pi} ({self.pages[pi].name!r}): {count} clear "
                     f"rects from other pages exceed MAX_CLR={MAX_CLR} "
-                    f"(pixel_page_compile.py:297-309)",
+                    f"(pixel_page_compile.py:297-309)"
+                    # rung035: name the culprits — deduped uncovered
+                    # footprints grouped by source page, so one retry
+                    # suffices (the detail lines land BEFORE the fix
+                    # hint, which AuthorError.__str__ appends last).
+                    + self._clear_rect_detail(pi),
                     gate="clear-rects",
                     constant="MAX_CLR",
                     actual=count,
@@ -1529,6 +1727,7 @@ def render_agent_contract() -> str:
         ("author.write_spec", Author.write_spec),
         ("author.budget", Author.budget),
         ("page.widget", Page.widget),
+        ("page.app_slot", Page.app_slot),
         ("page.nav_bar", Page.nav_bar),
         ("page.footer_band", Page.footer_band),
         ("row", row),
@@ -1548,6 +1747,16 @@ def render_agent_contract() -> str:
     add("                   and 0 <= y, y + h <= min(win_h, mailbox_max)")
     add("color = [r, g, b] ints 0-255, omitted from the wire when None")
     add("spec = one 'pages' layer, keyframe k-1 = page k (keyframe-REPLACE)")
+    add("")
+    add("## Nesting sugar (rung035; rung447 nested-apps contract)")
+    add("page.app_slot(app, rect, label=None, color=None) emits the whole")
+    add("run of three widgets: btn 'OPEN <label>' -> api:wm.open.<app>, btn")
+    add("'CLOSE <label>' -> api:wm.close.<app>, card 'SLOT:<app>' AT rect")
+    add("(the dock slot; the per-page disjointness gate guards it). Buttons")
+    add("share one strip directly above the dock (each half the dock width,")
+    add("10px tall). <app> must be ascii ^[A-Za-z0-9_.-]+$ with no '__' and")
+    add("is refused at call time (gate 'app_slot'). Child apps keep their")
+    add("own VM budget; MAX_CLR applies to the added footprints as usual.")
     add("")
     add("## Failure taxonomy (fail-closed; first failing gate wins)")
     for name, note in (
