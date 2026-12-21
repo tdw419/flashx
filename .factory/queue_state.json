@@ -377,6 +377,17 @@
       "claimed_at": "2026-12-21T01:54:43.439413+00:00",
       "landed_at": "2026-12-21T02:00:11.044207+00:00",
       "commit": "47f52fa81f8c"
+    },
+    "rung035": {
+      "status": "OPEN",
+      "title": "nesting sugar (page.app_slot) + AuthorClearRectError names uncovered rects (measured friction)",
+      "ticket": ".factory/tickets/rung035.md",
+      "receipt": ".factory/receipts/rung035_RECEIPT.md",
+      "claimed_by": null,
+      "opened": "2026-12-21T13:16:29.575655+00:00",
+      "claimed_at": null,
+      "landed_at": null,
+      "commit": null
     }
   },
   "infra_notes": [],
