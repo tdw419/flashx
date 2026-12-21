@@ -368,13 +368,13 @@
       "commit": "bfeebca15d84"
     },
     "rung034": {
-      "status": "OPEN",
+      "status": "IN_PROGRESS",
       "title": "MAX_WIDGETS doc-total 32 -> 60 (measured dashboard friction + rung445 parity)",
       "ticket": ".factory/tickets/rung034.md",
       "receipt": ".factory/receipts/rung034_RECEIPT.md",
-      "claimed_by": null,
+      "claimed_by": "flashx-builder",
       "opened": "2026-12-21T01:32:35.603583+00:00",
-      "claimed_at": null,
+      "claimed_at": "2026-12-21T01:54:43.439413+00:00",
       "landed_at": null,
       "commit": null
     }
