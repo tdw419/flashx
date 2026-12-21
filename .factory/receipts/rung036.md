@@ -32,3 +32,19 @@ pytest -q
 ## What this does NOT prove (proof-limiting section)
 - Worktree-gated tests only; no live comparison against the original application (clean-room: this builder context has no reference access; side-by-side verification is an operator pass).
 - Perceptual/visual quality is not measured by pytest; visual rungs need the SSIM+pixel-diff pass before milestone promotion.
+
+## Semantic review addendum (2026-12-21, operator audit + follow-up fix)
+
+PASS on the rung036 deliverable (326-line harness, in-process gates,
+fence extractor, structured retry feedback, compile seam, fail-closed
+cleanup, HFS_LLM_* adapter). Review nit fixed as an operator
+follow-up: render_preview now renders export_pixel_page_spec(author._doc)
+DIRECTLY instead of the gated render path — write-time gate failures
+(dangling page:<target>, refused only at write_spec) previously
+swallowed the partial ASCII preview into except-None. Regression test
+test_preview_survives_write_time_gate_failure pins it (note: geometry
+failures fire at widget placement = pre-Author = still None, by
+design; the preview assert checks page header + widget count because
+preview labels are width-clamped). Suite 569 passed / 2 skipped.
+20 consecutive one-shot landings; harness ready for live use.
+Status: SEMANTIC-REVIEWED.

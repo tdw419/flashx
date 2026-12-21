@@ -149,6 +149,33 @@ def build():
         path.write_text(SCRIPT_GEOMETRY_FAIL)
         assert harness.render_preview(str(path)) is None
 
+    def test_preview_survives_write_time_gate_failure(tmp_path):
+        # rung036 review nit: a script that BUILDS pages but fails a
+        # write-time gate (dangling target without plan()) must still
+        # yield its partial ASCII layout — render_spec_ascii(
+        # export_pixel_page_spec(author._doc)) skips the gate re-run,
+        # so the AI sees what it drew so far. (Geometry failures fire
+        # at widget placement, i.e. pre-Author, and stay None.)
+        path = tmp_path / "wt.py"
+        path.write_text(
+            "from flashx_author import Author\n"
+            "def build():\n"
+            "    a = Author(255, 200)\n"
+            "    p = a.page('status')\n"
+            "    p.widget('card', 'drawn before the wall',\n"
+            "             rect=(8, 54, 100, 20), color=(46, 139, 87))\n"
+            "    # write-time gate failure: dangling page target, refused\n"
+            "    # only at write_spec (needs the full page inventory)\n"
+            "    p.widget('card', 'dangling', rect=(8, 80, 60, 20),\n"
+            "             color=(46, 139, 87), action='page:nonexistent')\n"
+            "    return a\n"
+        )
+        preview = harness.render_preview(str(path))
+        assert isinstance(preview, str)
+        # label text is width-clamped in preview; assert on the page
+        # header + widget count instead of the full string
+        assert "=== page:" in preview and "2 widgets" in preview
+
     # ------------------------------------------------------------------
     # generate(): retry loop, error feedback, receipt
     # ------------------------------------------------------------------

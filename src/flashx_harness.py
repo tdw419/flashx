@@ -31,6 +31,7 @@ from pathlib import Path
 import flashx_author
 from flashx_author_preview import render_spec_ascii
 from flashx_ir.export_pixel_page import ToolchainError
+from flashx_ir.export_pixel_page import export_pixel_page_spec
 
 CONTRACT_PATH = Path(__file__).resolve().parent.parent / "docs" / \
     "AGENT_CONTRACT.md"
@@ -98,7 +99,13 @@ def render_preview(script_path) -> "str | None":
             return None
         if not author.pages:
             return None
-        return render_spec_ascii(author)
+        # Render from the emitted spec WITHOUT re-running write-time
+        # gates: the harness's own gates already ran and their failure
+        # is exactly what the retry feedback must show. render_spec_
+        # ascii(author) would call build_doc() and re-raise on a
+        # write-time gate failure (AuthorTargetError etc.), swallowing
+        # the preview into the except-None path (rung036 review nit).
+        return render_spec_ascii(export_pixel_page_spec(author._doc))
     except Exception:
         return None
 
