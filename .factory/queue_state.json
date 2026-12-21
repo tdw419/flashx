@@ -390,13 +390,13 @@
       "commit": "2da796493544"
     },
     "rung036": {
-      "status": "OPEN",
+      "status": "IN_PROGRESS",
       "title": "rts-harness Stage 1: prompt -> model adapter -> gate retry loop -> verified colored .rts.png + receipt (lives in flashx, HFS_LLM_* env)",
       "ticket": ".factory/tickets/rung036.md",
       "receipt": ".factory/receipts/rung036_RECEIPT.md",
-      "claimed_by": null,
+      "claimed_by": "flashx-builder",
       "opened": "2026-12-21T13:24:39.595623+00:00",
-      "claimed_at": null,
+      "claimed_at": "2026-12-21T14:24:43.277910+00:00",
       "landed_at": null,
       "commit": null
     }
