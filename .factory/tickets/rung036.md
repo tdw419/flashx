@@ -72,3 +72,27 @@ code, NO network in tests (adapter is injected/mocked).
   single call.
 - Contract injection: the adapter's first prompt contains the live
   AGENT_CONTRACT.md body (and fails loudly if the doc is missing).
+
+## Pre-flight amendments (2026-12-21, relay audit — verified against code)
+
+1. HERMETIC COMPILE SEAM: route the final compile through the
+   existing monkeypatchable seam (flashx_author.build_rts /
+   _compile_rts, exact rung025 test pattern — see
+   tests/test_author_rung025.py:239-255) or an optional compile_fn
+   kwarg. Inside the landlock worktree geometry_os_glyph is absent,
+   so compile_rts raises ToolchainError; the tests must assert
+   receipt["sha256"] against a faked compile, never skip().
+2. FENCE EXTRACTOR: strip markdown code fences (```python ... ```)
+   from model responses before exec — local models (qwen2.5-coder)
+   fence by default; without this, attempt 1 burns on SyntaxError
+   and wastes the retry budget. Fallback: if no fenced block is
+   found, use the raw response.
+3. PREVIEW-ONLY-IF-BUILT: attach the ASCII preview (render_spec_ascii,
+   src/flashx_author_preview.py:201) to failure feedback ONLY when an
+   Author with >= 1 page was actually constructed; a SyntaxError or
+   pre-Author failure has nothing to render. The structured error
+   JSON (gate/fix) is attached in EVERY failure case.
+4. GREENFIELD GUARD: RED-leg test must import-guard the new module
+   (importlib.util.find_spec("flashx_harness")) per the standard
+   greenfield-module pattern so the RED stage fails for the right
+   reason.
