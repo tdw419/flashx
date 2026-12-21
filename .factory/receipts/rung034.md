@@ -32,3 +32,13 @@ pytest -q
 ## What this does NOT prove (proof-limiting section)
 - Worktree-gated tests only; no live comparison against the original application (clean-room: this builder context has no reference access; side-by-side verification is an operator pass).
 - Perceptual/visual quality is not measured by pytest; visual rungs need the SSIM+pixel-diff pass before milestone promotion.
+
+## Semantic review addendum (2026-12-21, operator audit)
+
+PASS, verified live: MAX_WIDGETS_DOC_TOTAL = 60 as ONE constant
+(:120-123 region, per-page cap unchanged at 32), budget/describe report
+max_widgets 60, AGENT_CONTRACT.md regenerated in the same commit
+(+2/-2 — drift-pin held), full suite green. One-shot landing
+(claim -> land in a single tick, 18 consecutive). The 40-widget
+dashboard draft that motivated this rung is now representable.
+Status: SEMANTIC-REVIEWED.
