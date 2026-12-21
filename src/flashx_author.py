@@ -118,10 +118,13 @@ __all__ = [
 
 MAILBOX_MAX = 255
 MAX_WIDGETS_PER_PAGE = 32
-# rung023 compiler parity: the compiler's widget table is fixed at
-# 32*20 bytes for the WHOLE document (pixel_page_compile.py:248), so
-# MAX_WIDGETS is a DOC-TOTAL cap, not just per-page. Both caps hold.
-MAX_WIDGETS_DOC_TOTAL = 32
+# rung034 compiler parity (geometry_os rung445, 9f079ef2): the
+# compiler's PAGE_TABLE region is sized for 60 x 20 bytes for the
+# WHOLE document (pixel_page_compile.py PAGE_TABLE), so MAX_WIDGETS
+# is a DOC-TOTAL cap, not just per-page. Both caps hold (per-page
+# stays 32); the 32 cap was conservative-only and measurably choked
+# the 4-page dashboard class (40 widgets natural, squeezed to 30/32).
+MAX_WIDGETS_DOC_TOTAL = 60
 MAX_ACTIONS = 16
 MAX_API_ENDPOINTS = 8
 # rung023 compiler parity: combined ASCII bytes of all widget text +
@@ -1168,10 +1171,11 @@ class Author:
                 fix="reuse existing api: endpoints instead of new ones",
             )
 
-        # gate 5b (rung023): DOC-TOTAL widget cap. The compiler's widget
-        # table is fixed at 32*20 bytes for the WHOLE document
-        # (pixel_page_compile.py:248) — a 3-page/36-widget doc passed
-        # the per-page cap and crashed the compiler. Both caps hold.
+        # gate 5b (rung023/rung034): DOC-TOTAL widget cap. The
+        # compiler's PAGE_TABLE region is sized for 60 x 20 bytes for
+        # the WHOLE document (geometry_os rung445) — a doc over that
+        # passed the per-page cap and crashed the compiler. Both
+        # caps hold.
         total_widgets = sum(len(page.widgets) for page in self.pages)
         if total_widgets > MAX_WIDGETS_DOC_TOTAL:
             raise AuthorCapError(

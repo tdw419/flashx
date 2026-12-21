@@ -43,18 +43,19 @@ def _grid_page(author, count, text="row"):
 
 
 # ----------------------------------------------------------------------
-# 1. DOC-TOTAL widget cap 32 (per-page cap stays; golden 24 stays green)
+# 1. DOC-TOTAL widget cap 60 (rung034; per-page cap stays; golden 24
+#    stays green). 6 pages x 12 = 72 > 60 — the new ceiling is real.
 # ----------------------------------------------------------------------
-def test_doc_total_cap_rejects_36_widgets_at_write_spec(tmp_path):
+def test_doc_total_cap_rejects_72_widgets_at_write_spec(tmp_path):
     a = Author(255, 200)
-    for _ in range(3):
-        _grid_page(a, 12)  # 12/page: per-page cap green, doc-total 36
+    for _ in range(6):
+        _grid_page(a, 12)  # 12/page: per-page cap green, doc-total 72
     with pytest.raises(AuthorCapError) as exc:
         a.write_spec(tmp_path / "doc.json")
     msg = str(exc.value)
     assert "doc-total" in msg
-    assert "36" in msg
-    assert "32" in msg
+    assert "72" in msg
+    assert "60" in msg
     assert not (tmp_path / "doc.json").exists()
 
 

@@ -138,7 +138,7 @@ def build():
         # spot-check the pinned values the ticket names
         assert contract["win_h"] == 200
         assert contract["win_w"] == 256
-        assert contract["max_widgets"] == 32
+        assert contract["max_widgets"] == 60
         assert contract["max_widgets_per_page"] == 32
         assert contract["pool_cap"] == 1024
         assert contract["max_clr"] == 8

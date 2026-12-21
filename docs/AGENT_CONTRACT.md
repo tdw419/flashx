@@ -7,7 +7,7 @@ DO NOT hand-edit this file. Regenerate with:
 mailbox_max=255
 win_w=256
 win_h=200
-max_widgets=32
+max_widgets=60
 max_widgets_per_page=32
 max_actions=16
 max_api_endpoints=8

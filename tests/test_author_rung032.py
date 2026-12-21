@@ -86,9 +86,9 @@ class TestScaffold:
         a = Author.scaffold(PAGES)
         before = sum(len(p.widgets) for p in a.pages)
         assert before == 12  # 3 pages x (3 nav tabs + 1 hdr)
-        # 30 more widgets via the normal widget() path: 14 per page is
-        # under the per-page cap but 12 + 30 = 42 > 32 doc-total
-        for i in range(30):
+        # 55 more widgets via the normal widget() path: 18 per page
+        # is under the per-page cap but 12 + 55 = 67 > 60 doc-total
+        for i in range(55):
             _extra_stack(a.pages[i % 3], i // 3)
         with pytest.raises(AuthorCapError):
             a.build_doc()

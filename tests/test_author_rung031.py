@@ -174,13 +174,12 @@ def test_snapshot_first_tab_rule_message():
 
 def test_snapshot_doc_total_cap_message(tmp_path):
     a = Author(255, 200)
-    _grid12(a, "p1")
-    _grid12(a, "p2")
-    _grid12(a, "p3")
+    for _ in range(6):
+        _grid12(a, f"p{len(a.pages) + 1}")
     with pytest.raises(AuthorCapError) as exc:
         a.write_spec(tmp_path / "doc.json")
     assert str(exc.value).startswith(
-        "document holds 36 widgets across 3 pages (doc-total cap 32"
+        "document holds 72 widgets across 6 pages (doc-total cap 60"
     )
 
 
@@ -281,15 +280,14 @@ def test_fields_geometry():
 
 def test_fields_caps_doc_total(tmp_path):
     a = Author(255, 200)
-    _grid12(a, "p1")
-    _grid12(a, "p2")
-    _grid12(a, "p3")
+    for _ in range(6):
+        _grid12(a, f"p{len(a.pages) + 1}")
     with pytest.raises(AuthorCapError) as exc:
         a.write_spec(tmp_path / "doc.json")
     _assert_teaches(exc.value, "caps")
     assert exc.value.constant == "MAX_WIDGETS_DOC_TOTAL"
-    assert exc.value.actual == 36
-    assert exc.value.allowed == 32
+    assert exc.value.actual == 72
+    assert exc.value.allowed == 60
 
 
 def test_fields_caps_per_page():
