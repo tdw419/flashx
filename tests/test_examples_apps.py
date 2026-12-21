@@ -117,9 +117,11 @@ def test_all_py_examples_stay_within_budget():
         assert budget["pages"] >= 1
         assert budget["widgets"]["used"] > 0
         assert budget["pool_bytes"]["used"] > 0
-        assert budget["widgets"]["used"] <= 32
-        assert budget["pool_bytes"]["used"] <= 1024
-        assert max(budget["clear_rects_per_page"]) <= 8
+        # live-cap law (rung034 follow-up): compare against the SDK's own
+        # constants, never literals — cap bumps (32 -> 60) must not break CI.
+        assert budget["widgets"]["used"] <= budget["widgets"]["max"]
+        assert budget["pool_bytes"]["used"] <= budget["pool_bytes"]["max"]
+        assert max(budget["clear_rects_per_page"]) <= budget["max_clear_rects"]
         for page in author.pages:
             for wd in page.widgets:
                 assert wd.rect[1] + wd.rect[3] <= 200, (
