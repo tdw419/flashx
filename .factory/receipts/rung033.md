@@ -31,3 +31,13 @@ pytest -q
 ## What this does NOT prove (proof-limiting section)
 - Worktree-gated tests only; no live comparison against the original application (clean-room: this builder context has no reference access; side-by-side verification is an operator pass).
 - Perceptual/visual quality is not measured by pytest; visual rungs need the SSIM+pixel-diff pass before milestone promotion.
+
+## Semantic review addendum (2026-12-20, operator audit)
+
+PASS, verified live: docs/AGENT_CONTRACT.md is 66 lines (inside the
+pinned 40-80 bound) and drift-pinned; check --preview on the real
+factory_dashboard app prints OK 4/30 followed by all 4 ASCII pages
+including the apps page with OPEN CALC / CLOSE CALC docked beside
+SLOT:pixel_calc — hermetic (no toolchain). 9 rung033 tests green.
+Status: SEMANTIC-REVIEWED. 17 consecutive one-shot landings; the
+AI-authoring stack (rung018-033) is feature-complete.
