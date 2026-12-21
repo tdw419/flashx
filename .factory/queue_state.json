@@ -366,6 +366,17 @@
       "claimed_at": "2026-12-20T23:30:43.374684+00:00",
       "landed_at": "2026-12-20T23:37:33.082051+00:00",
       "commit": "bfeebca15d84"
+    },
+    "rung034": {
+      "status": "OPEN",
+      "title": "MAX_WIDGETS doc-total 32 -> 60 (measured dashboard friction + rung445 parity)",
+      "ticket": ".factory/tickets/rung034.md",
+      "receipt": ".factory/receipts/rung034_RECEIPT.md",
+      "claimed_by": null,
+      "opened": "2026-12-21T01:32:35.603583+00:00",
+      "claimed_at": null,
+      "landed_at": null,
+      "commit": null
     }
   },
   "infra_notes": [],
