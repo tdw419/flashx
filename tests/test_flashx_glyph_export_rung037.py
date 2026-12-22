@@ -33,13 +33,15 @@ _HAS_EXPORTER = importlib.util.find_spec("flashx_glyph_export") is not None
 #   e0 tab START rect=(4,4,40,18)   e1 btn ADD rect=(50,4,30,18)
 #   e2 tab CLR  rect=(4,26,40,18)   e3 btn EQ  rect=(50,26,30,18)
 # byte stream = [4,4,40,18,0, 50,4,30,18,1, 4,26,40,18,2, 50,26,30,18,3]
-# words (LE, 4 bytes/word, final word zero-padded):
+# words (LE, 4 bytes/word, final word zero-padded) emitted as
+# .glyph b0, b1, b2, b3 directives (glyph_assemble_words syntax,
+# verified live rc=0, bit-identical LE32 — rung037 review fix):
 GOLDEN_WORDS = [
-    ".data 0x12280404",
-    ".data 0x1E043200",
-    ".data 0x1A040112",
-    ".data 0x32021228",
-    ".data 0x03121E1A",
+    ".glyph 4, 4, 40, 18",
+    ".glyph 0, 50, 4, 30",
+    ".glyph 18, 1, 4, 26",
+    ".glyph 40, 18, 2, 50",
+    ".glyph 26, 30, 18, 3",
 ]
 GOLDEN_CONTRACT_NAMES = [
     "tab__START__page_main",
@@ -114,8 +116,8 @@ class TestExporter:
         assert rc == 0
         with open(out, "r", encoding="ascii") as handle:
             text = handle.read()
-        assert ".equ BTAB, 4656" in text
-        assert ".equ BTAB_ENTRIES, 4" in text
+        assert ".equ BTAB 4656" in text
+        assert ".equ BTAB_ENTRIES 4" in text
         for word in GOLDEN_WORDS:
             assert word in text, word
         for contract in GOLDEN_CONTRACT_NAMES:
@@ -123,8 +125,14 @@ class TestExporter:
         # static (non-interactive) widgets never reach the BTAB
         assert "txt__HDR" not in text
         # contiguous packing: 5 bytes/entry x 4 entries = 20 bytes
-        # = exactly 5 whole data words (no stray 6th word)
-        assert text.count(".data 0x") == 5
+        # = exactly 5 whole .glyph words (no stray 6th word)
+        assert sum(1 for l in text.splitlines()
+                   if l.startswith(".glyph ")) == 5
+        # glyph syntax law (rung037 review fix): no ';' comments, no
+        # comma in .equ, no .data hex literals
+        assert ";" not in text
+        assert ".data " not in text
+        assert ".equ BTAB," not in text
 
     def test_failing_check_refuses_export(self, tmp_path):
         """A doc the gate stack refuses -> exit 1, NO output file."""
@@ -140,7 +148,7 @@ class TestExporter:
         with open(out, "r", encoding="ascii") as handle:
             text = handle.read()
         entries = [line for line in text.splitlines()
-                   if line.startswith("; entry ")]
+                   if line.startswith("// entry ")]
         assert len(entries) == 4
         ids = []
         for index, (line, contract) in enumerate(
@@ -159,11 +167,11 @@ class TestExporter:
         assert rc_alt == 0
         with open(out_base) as h1, open(out_alt) as h2:
             base_text, alt_text = h1.read(), h2.read()
-        assert ".equ BTAB, 8192" in alt_text
+        assert ".equ BTAB 8192" in alt_text
         base_words = [l for l in base_text.splitlines()
-                      if l.startswith(".data ")]
+                      if l.startswith(".glyph ")]
         alt_words = [l for l in alt_text.splitlines()
-                     if l.startswith(".data ")]
+                     if l.startswith(".glyph ")]
         assert base_words == alt_words == GOLDEN_WORDS
 
     def test_page_flag_selects_one_page(self, tmp_path):
@@ -174,7 +182,7 @@ class TestExporter:
         assert "btn__BACK__page_main" in text
         assert "btn__RUN__api_alt.run" in text
         assert "tab__START__page_main" not in text
-        assert ".equ BTAB_ENTRIES, 2" in text
+        assert ".equ BTAB_ENTRIES 2" in text
 
     def test_unknown_page_refused(self, tmp_path):
         rc, out = _run_export(tmp_path, TWO_PAGE_APP, "--page", "nope")
