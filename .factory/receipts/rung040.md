@@ -32,3 +32,9 @@ pytest -q
 ## What this does NOT prove (proof-limiting section)
 - Worktree-gated tests only; no live comparison against the original application (clean-room: this builder context has no reference access; side-by-side verification is an operator pass).
 - Perceptual/visual quality is not measured by pytest; visual rungs need the SSIM+pixel-diff pass before milestone promotion.
+
+## Semantic review (2026-12-22, Hermes second-checker)
+Landed diff 78fe0323 inspected: +504 lines test_e2e_rung040.py only (plus
+factory bookkeeping) — additions only, no churn; HEAD suite rc=0 (613
+collected all pass). Arc 3 (R035-R040) complete. Same worktree-vs-landed
+count delta noted (619 vs 613). Status: SEMANTIC-REVIEWED.

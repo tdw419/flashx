@@ -32,3 +32,11 @@ pytest -q
 ## What this does NOT prove (proof-limiting section)
 - Worktree-gated tests only; no live comparison against the original application (clean-room: this builder context has no reference access; side-by-side verification is an operator pass).
 - Perceptual/visual quality is not measured by pytest; visual rungs need the SSIM+pixel-diff pass before milestone promotion.
+
+## Semantic review (2026-12-22, Hermes second-checker)
+Landed diff bce06f8f inspected: additions only — no deleted/weakened tests, no
+new skips, no golden churn; live HEAD suite re-run rc=0 (613 collected, all
+pass). Finding (lane hygiene, non-blocking): verifier worktree suite counts
+(627) exceed landed-tree counts (613) — isolated worktrees collect tests that
+never land; recommend a follow-up brake counting `pytest --collect-only` at
+the LANDED commit. Status: SEMANTIC-REVIEWED.
