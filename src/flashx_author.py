@@ -99,6 +99,7 @@ __all__ = [
     "MAILBOX_MAX",
     "MAX_WIDGETS_PER_PAGE",
     "MAX_WIDGETS_DOC_TOTAL",
+    "budget_from_spec",
     "MAX_ACTIONS",
     "MAX_API_ENDPOINTS",
     "POOL_CAP",
@@ -251,6 +252,82 @@ def _subset(r, s) -> bool:
     return (r["x"] >= s["x"] and r["y"] >= s["y"]
             and r["x"] + r["w"] <= s["x"] + s["w"]
             and r["y"] + r["h"] <= s["y"] + s["h"])
+
+
+# ----------------------------------------------------------------------
+# rung038: shared pool / clear-rect helpers at MODULE level — ONE
+# implementation consumed by BOTH Author.budget() (live counters) and
+# budget_from_spec() (spec export). Duplicated literals are a gate
+# failure (locked contract 1).
+# ----------------------------------------------------------------------
+def _pool_bytes_from(widget_texts, api_endpoints) -> int:
+    """Combined ASCII pool bytes: every widget text (NO dedup) plus
+    every api: endpoint stripped of the prefix (deduped) — the rung026
+    _pool_bytes formula, extracted to module level (rung038)."""
+    return (
+        sum(len(t.encode("ascii")) for t in widget_texts)
+        + sum(len(ep[len("api:"):].encode("ascii")) for ep in api_endpoints)
+    )
+
+
+def _clear_rect_counts_from(records: List[dict], n_pages: int) -> List[int]:
+    """Per-page cross-page damage-clear counts (compiler parity).
+
+    Mirrors pixel_page_compile.py:297-309 EXACTLY via the _subset rule:
+    for page pi, a record is a widget rect dict (x, y, w, h, page); the
+    clear rects of pi are every record r on an OTHER page that is not
+    contained (subset) in any record s of page pi. No dedup, no merge —
+    one integer per page index 0..n_pages-1. Extracted from
+    Author.clear_rect_counts (rung038) so both callers share ONE body.
+    """
+    counts: List[int] = []
+    for pi in range(n_pages):
+        mine = [r for r in records if r["page"] == pi]
+        others = [r for r in records if r["page"] != pi]
+        counts.append(
+            len([r for r in others if not any(_subset(r, s) for s in mine)])
+        )
+    return counts
+
+
+def budget_from_spec(spec: dict) -> dict:
+    """Capacity report from a pixel_page spec dict (rung038).
+
+    Input: the dict emitted by
+    flashx_ir.export_pixel_page.export_pixel_page_spec(doc)
+    ({"pages": [{"name", "skipped", "widgets": [...]}, ...],
+    "actions": [...]}).  Output: EXACTLY the Author.budget() dict shape.
+    REPORTS capacity — never raises on over-cap input (used > max is
+    correct output).  Additive: Author.budget() and every gate threshold
+    are unchanged; this reads, it never gates.
+    """
+    pages = list(spec.get("pages", []))
+    widgets = [w for page in pages for w in page.get("widgets", [])]
+    actions = set(spec.get("actions", []))
+    # same startswith("api:") rule as the Author endpoint gate
+    api_endpoints = {a for a in actions if a.startswith("api:")}
+    records = [
+        {"x": w["x"], "y": w["y"], "w": w["w"], "h": w["h"], "page": pi}
+        for pi, page in enumerate(pages)
+        for w in page.get("widgets", [])
+    ]
+    return {
+        "pages": len(pages),
+        "widgets": {"used": len(widgets), "max": MAX_WIDGETS_DOC_TOTAL},
+        "actions": {"used": len(actions), "max": MAX_ACTIONS},
+        "api_endpoints": {
+            "used": len(api_endpoints),
+            "max": MAX_API_ENDPOINTS,
+        },
+        "pool_bytes": {
+            "used": _pool_bytes_from(
+                [w["text"] for w in widgets], api_endpoints
+            ),
+            "max": POOL_CAP,
+        },
+        "clear_rects_per_page": _clear_rect_counts_from(records, len(pages)),
+        "max_clear_rects": MAX_CLR,
+    }
 
 
 def _check_color(color) -> Optional[Color]:
@@ -1184,13 +1261,7 @@ class Author:
             for pi, page in enumerate(self.pages)
             for wd in page.widgets
         ]
-        counts: List[int] = []
-        for pi in range(len(self.pages)):
-            mine = [r for r in records if r["page"] == pi]
-            others = [r for r in records if r["page"] != pi]
-            clr = [r for r in others if not any(_subset(r, s) for s in mine)]
-            counts.append(len(clr))
-        return counts
+        return _clear_rect_counts_from(records, len(self.pages))
 
     # ------------------------------------------------------------------
     # rung035 (Deliverable 1): WHICH rects cause the MAX_CLR failure.
@@ -1260,11 +1331,9 @@ class Author:
     # ------------------------------------------------------------------
     def _pool_bytes(self) -> int:
         """Combined ASCII pool bytes: all widget text + api: names."""
-        return (
-            sum(len(wd.text.encode("ascii"))
-                for page in self.pages for wd in page.widgets)
-            + sum(len(ep[len("api:"):].encode("ascii"))
-                  for ep in self._api_endpoints)
+        return _pool_bytes_from(
+            (wd.text for page in self.pages for wd in page.widgets),
+            self._api_endpoints,
         )
 
     # ------------------------------------------------------------------

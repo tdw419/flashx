@@ -15,6 +15,8 @@ shared fixed formatting (flashx_ir.export_svg._fmt).
 
 from __future__ import annotations
 
+import html
+
 from typing import List, Optional, Tuple
 
 from flashx_ir.model import (
@@ -25,7 +27,7 @@ from flashx_ir.model import (
 )
 from flashx_shell.selection import placed_bbox
 
-__all__ = ["fields_for"]
+__all__ = ["fields_for", "capacity_status", "capacity_status_html"]
 
 Field = Tuple[str, str, object]
 
@@ -96,4 +98,48 @@ def fields_for(
         ]
     raise TypeError(
         f"fields_for: unsupported selection target {type(instance).__name__}"
+    )
+
+
+# ----------------------------------------------------------------------
+# rung038: the live Author.budget() capacity indicator for the shell
+# chrome (status/properties). Derives from the IR ONLY, through the
+# locked budget_from_spec(export_pixel_page_spec(doc)) contract — no
+# invented state, no hardcoded cap literals (the maxes are the LIVE
+# budget values, MAX_WIDGETS_DOC_TOTAL=60 per rung034).
+# ----------------------------------------------------------------------
+def capacity_status(doc: Document) -> str:
+    """The capacity indicator text: the three live ratios.
+
+    "widgets <u>/<max> · pool <u>/<max> B · clr <u>/<max>" where clr is
+    the WORST page's cross-page clear-rect count vs the per-page cap
+    (MAX_CLR) — the headroom a user must not exceed on any one page.
+
+    LAZY import: flashx_author <-> flashx_shell are mutually reachable
+    through flashx_ir.export_pixel_page -> flashx_shell.selection, so a
+    module-level import here would close an import cycle (measured
+    ImportError on import flashx_author); call-time import is safe.
+    """
+    from flashx_author import budget_from_spec
+    from flashx_ir.export_pixel_page import export_pixel_page_spec
+
+    b = budget_from_spec(export_pixel_page_spec(doc))
+    clr = max(b["clear_rects_per_page"]) if b["clear_rects_per_page"] else 0
+    return (
+        f"widgets {b['widgets']['used']}/{b['widgets']['max']}"
+        f" · pool {b['pool_bytes']['used']}/{b['pool_bytes']['max']} B"
+        f" · clr {clr}/{b['max_clear_rects']}"
+    )
+
+
+def capacity_status_html(doc: Document) -> str:
+    """The chrome snippet for the indicator (the #budget-status span).
+
+    Pure and headless-testable: the re-render loop re-emits the full
+    surface on every change, so a span embedded there is always live.
+    """
+    return (
+        '<span id="budget-status" class="capacity">'
+        + html.escape(capacity_status(doc), quote=True)
+        + "</span>"
     )

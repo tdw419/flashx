@@ -57,7 +57,9 @@ import json
 from dataclasses import dataclass, field
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
+from flashx_author import budget_from_spec
 from flashx_ir import Keyframe, LibrarySymbol, Timeline
+from flashx_ir.export_pixel_page import export_pixel_page_spec
 from flashx_ir.export_svg import export_svg as _export_svg
 from flashx_ir.persistence import canonical_text, load as _fx_load, save as _fx_save
 from flashx_ir.model import Document
@@ -153,15 +155,27 @@ def decode(raw: Any) -> Command:
 
 
 def encode_reply(
-    doc: Document, surface: Optional[str], seq: int, changed: bool = True
+    doc: Document, surface: Optional[str], seq: int, changed: bool = True,
+    extra: Optional[Dict[str, Any]] = None,
 ) -> str:
     """The success reply envelope as deterministic JSON bytes.
 
     {"seq", "changed", "state": <doc-json envelope dict>, "surface"}.
+    rung038: `extra` merges ADDITIONAL top-level keys into the envelope
+    (e.g. {"budget": {...}}); None (every existing caller) emits the
+    envelope byte-identically to the pre-rung038 form.
     """
     envelope = json.loads(canonical_text(doc))
+    reply = {
+        "changed": bool(changed),
+        "seq": seq,
+        "state": envelope,
+        "surface": surface,
+    }
+    if extra:
+        reply.update(extra)
     return json.dumps(
-        {"changed": bool(changed), "seq": seq, "state": envelope, "surface": surface},
+        reply,
         sort_keys=True,
         separators=(",", ":"),
         allow_nan=False,
@@ -582,6 +596,20 @@ def _h_export_svg(doc: Document, args: Dict[str, Any], state: EditState):
     return doc, state, False
 
 
+def _h_budget(doc: Document, args: Dict[str, Any], state: EditState):
+    """rung038: live capacity report for the shell chrome indicator.
+
+    budget_from_spec(export_pixel_page_spec(doc)) on the LIVE edited
+    Document — READ-ONLY: the doc and edit state are returned untouched
+    (changed=False), the budget rides the reply as the additive
+    top-level "budget" key (locked contract 2).
+    """
+    if args:
+        raise BridgeError("budget", f"budget takes no args, got {sorted(args)!r}")
+    budget = budget_from_spec(export_pixel_page_spec(doc))
+    return doc, state, False, {"budget": budget}
+
+
 _HANDLERS: Dict[str, Callable] = {
     "tool_select": _h_tool_select,
     "select_click": _h_select_click,
@@ -608,6 +636,7 @@ _HANDLERS: Dict[str, Callable] = {
     "tool_drag_end": _h_tool_drag_end,
     "key_delete": _h_key_delete,
     "key_escape": _h_key_escape,
+    "budget": _h_budget,
 }
 
 
@@ -624,16 +653,28 @@ def dispatch(doc: Document, command: Command, state: EditState):
     if handler is None:
         return doc, state, False, _error_reply(command.seq, name, f"unknown command: {name}")
     try:
-        doc2, state2, changed = handler(doc, dict(command.args), state)
+        result = handler(doc, dict(command.args), state)
     except BridgeError as exc:
         return doc, state, False, _error_reply(command.seq, name, exc.message)
     except Exception as exc:  # handler crash: no-mutation invariant
         return doc, state, False, _error_reply(command.seq, name, f"{type(exc).__name__}: {exc}")
+    # rung038: handlers may return an optional 4th element — an `extra`
+    # dict merged into the reply envelope's top level (e.g. "budget").
+    if len(result) == 4:
+        doc2, state2, changed, extra = result
+    else:
+        doc2, state2, changed = result
+        extra = None
     if changed:
         surface = surface_html(doc2, **surface_args(doc2, state2))
     else:
         surface = None
-    return doc2, state2, bool(changed), encode_reply(doc2, surface, command.seq, changed=bool(changed))
+    return (
+        doc2,
+        state2,
+        bool(changed),
+        encode_reply(doc2, surface, command.seq, changed=bool(changed), extra=extra),
+    )
 
 
 def decode_and_dispatch(doc: Document, raw: Any, state: EditState):

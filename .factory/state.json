@@ -1,10 +1,10 @@
 {
-  "last_fingerprint": "262fbac62d2b18c6",
-  "ticks_total": 113,
-  "suppressed_total": 35,
-  "wakes_total": 34,
-  "consecutive_failures": 0,
+  "last_fingerprint": "b3ce4920bd695dfe",
+  "ticks_total": 129,
+  "suppressed_total": 44,
+  "wakes_total": 35,
+  "consecutive_failures": 2,
   "transient_failures": 0,
   "parked": false,
-  "last_tick_ts": "2026-12-21T22:58:42.994514+00:00"
+  "last_tick_ts": "2026-12-22T03:40:35.341986+00:00"
 }

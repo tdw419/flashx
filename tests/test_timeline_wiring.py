@@ -99,6 +99,10 @@ else:
         "tool_drag_end",
         "key_delete",
         "key_escape",
+        # rung038: the live budget capacity indicator adds exactly ONE
+        # bridge command — the locked-contract "budget" read (ticket
+        # contract; every rung012 handler stays untouched).
+        "budget",
     }
 
     # ------------------------------------------------------------------
