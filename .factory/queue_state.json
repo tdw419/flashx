@@ -412,13 +412,13 @@
       "commit": "b6264a6a70f3"
     },
     "rung038": {
-      "status": "OPEN",
+      "status": "IN_PROGRESS",
       "title": "Arc 3 / R038: live budget capacity indicator in flashx_shell chrome (widgets/60, pool/1024 B, clr/8)",
       "ticket": ".factory/tickets/rung038.md",
       "receipt": ".factory/receipts/rung038_RECEIPT.md",
-      "claimed_by": null,
+      "claimed_by": "flashx-builder",
       "opened": "2026-12-22T03:34:06.121210+00:00",
-      "claimed_at": null,
+      "claimed_at": "2026-12-22T03:36:38.538372+00:00",
       "landed_at": null,
       "commit": null
     },
