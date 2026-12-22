@@ -25,6 +25,24 @@ Budget arithmetic (live caps via describe --json):
   per page                               = 12 / 32
   endpoints                              =  3 / 8
   card/button/hint rects IDENTICAL on every page -> cross-page clear-rects 0
+
+Pump rung spec pins (verified against pixel_page.glyph + api_channel_pump.rs):
+- Active page: page:* tab swaps stay tile-local; the pump reads CURRENT_PAGE
+  at word 65536 (api_channel_pump.rs rung394 layout) to know which page's
+  cursor prev/next/log operates on (0=nature, 1=people, 2=build).
+- Live route precedents: api:host_status, ROUTE_CALC ("calc", rung398) and
+  wm.open./wm.close. (rung447) already resolve in api_channel_pump.rs --
+  ghow.* follows the same in-pump pure-state model (no loopback HTTP needed;
+  optional later sync with the-game-to-help-our-world/src/server.ts).
+- Button identity: mailbox click bytes (MAILX 16904 / MAILY 16908, rung398
+  law) resolve WHICH button was hit host-side against manifest rects --
+  the calc keypad precedent; no per-button endpoints required.
+- Feedback line: the runtime repaints the CURRENT page rendering R_BUF/R_LEN
+  into the page's single type-3 (text) widget -- here HINT_RECT, exactly one
+  per page. Font law (pixel_page.glyph:84-86): ink at (wx+3, wy+3), 5x7
+  glyphs, 6x8 cell pitch, HARD column wrap at 41, border ring at wy+h-1.
+  HINT_RECT (8,174,239,22) displays 38 cols x 2 clean lines; the initial
+  hint string stays <= 38 chars so it never paints through the border.
 """
 
 from flashx_author import Author
@@ -33,7 +51,6 @@ NAV_TABS = ["NATURE", "PEOPLE", "BUILD"]
 
 CANON_W = 255
 CANON_H = 200
-FOOTER_H = 14
 
 # 4 missions per page, cursor order = list order. ASCII text only (pool law).
 PAGES = [
@@ -83,7 +100,9 @@ CARD_RECTS = [
     (8, 124, 239, 22),
 ]
 CURSOR_BTN_RECTS = [(8, 152, 60, 18), (72, 152, 60, 18), (136, 152, 60, 18)]
-HINT_RECT = (8, 174, 200, 10)
+# 38 displayable cols x 2 lines (font law: hard wrap 41, ink wy+3, ring wy+h-1).
+HINT_RECT = (8, 174, 239, 22)
+HINT_TEXT = "CURSOR SELECTS, LOG COMMITS HONOR"  # 33 chars <= 38: one clean line
 
 CARD_NEUTRAL = (60, 60, 60)
 BTN_COLOR = (46, 139, 87)
@@ -107,6 +126,6 @@ def build():
                     rect=CURSOR_BTN_RECTS[1], color=BTN_COLOR)
         page.widget("button", "LOG", action="api:ghow.log",
                     rect=CURSOR_BTN_RECTS[2], color=BTN_COLOR)
-        page.widget("text", "CURSOR SELECTS - LOG COMMITS HONOR SYSTEM",
+        page.widget("text", HINT_TEXT,
                     rect=HINT_RECT, color=(220, 220, 220))
     return author
