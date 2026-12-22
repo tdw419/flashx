@@ -410,6 +410,61 @@
       "claimed_at": "2026-12-21T23:44:43.145310+00:00",
       "landed_at": "2026-12-21T23:51:48.865822+00:00",
       "commit": "b6264a6a70f3"
+    },
+    "rung038": {
+      "status": "OPEN",
+      "title": "Arc 3 / R038: live budget capacity indicator in flashx_shell chrome (widgets/60, pool/1024 B, clr/8)",
+      "ticket": ".factory/tickets/rung038.md",
+      "receipt": ".factory/receipts/rung038_RECEIPT.md",
+      "claimed_by": null,
+      "opened": "2026-12-22T03:34:06.121210+00:00",
+      "claimed_at": null,
+      "landed_at": null,
+      "commit": null
+    },
+    "rung039": {
+      "status": "OPEN",
+      "title": "Arc 3 / R039: one-click Export -> .rts.png + live ASCII preview hook in flashx_shell bridge",
+      "ticket": ".factory/tickets/rung039.md",
+      "receipt": ".factory/receipts/rung039_RECEIPT.md",
+      "claimed_by": null,
+      "opened": "2026-12-22T03:34:39.726577+00:00",
+      "claimed_at": null,
+      "landed_at": null,
+      "commit": null
+    },
+    "rung040": {
+      "status": "OPEN",
+      "title": "Arc 3 / R040: end-to-end GUI<->AI round-trip integration test (shell edits -> spec -> .rts.png, separate --verify/--census)",
+      "ticket": ".factory/tickets/rung040.md",
+      "receipt": ".factory/receipts/rung040_RECEIPT.md",
+      "claimed_by": null,
+      "opened": "2026-12-22T03:34:39.765297+00:00",
+      "claimed_at": null,
+      "landed_at": null,
+      "commit": null
+    },
+    "rung041": {
+      "status": "OPEN",
+      "title": "Arc 4 / R041: examples/file_browser (.rts.png read-only directory/file inspector tile)",
+      "ticket": ".factory/tickets/rung041.md",
+      "receipt": ".factory/receipts/rung041_RECEIPT.md",
+      "claimed_by": null,
+      "opened": "2026-12-22T03:34:39.803477+00:00",
+      "claimed_at": null,
+      "landed_at": null,
+      "commit": null
+    },
+    "rung042": {
+      "status": "OPEN",
+      "title": "Arc 4 / R042: examples/process_monitor (.rts.png tabbed CPU/tile/box monitor)",
+      "ticket": ".factory/tickets/rung042.md",
+      "receipt": ".factory/receipts/rung042_RECEIPT.md",
+      "claimed_by": null,
+      "opened": "2026-12-22T03:34:39.842207+00:00",
+      "claimed_at": null,
+      "landed_at": null,
+      "commit": null
     }
   },
   "infra_notes": [],
