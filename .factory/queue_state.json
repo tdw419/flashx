@@ -423,13 +423,13 @@
       "commit": "bce06f8f5018"
     },
     "rung039": {
-      "status": "OPEN",
+      "status": "IN_PROGRESS",
       "title": "Arc 3 / R039: one-click Export -> .rts.png + live ASCII preview hook in flashx_shell bridge",
       "ticket": ".factory/tickets/rung039.md",
       "receipt": ".factory/receipts/rung039_RECEIPT.md",
-      "claimed_by": null,
+      "claimed_by": "flashx-builder",
       "opened": "2026-12-22T03:34:39.726577+00:00",
-      "claimed_at": null,
+      "claimed_at": "2026-12-22T03:57:38.514842+00:00",
       "landed_at": null,
       "commit": null
     },
