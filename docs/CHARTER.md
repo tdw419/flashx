@@ -121,41 +121,41 @@ temp/scratch (never committed). Execution order: Arc 5 -> Arc 3 -> Arc 4
 - Rung R030: Hypothesis differential compiler fuzzer — generate random
   valid flashx_author/blueprint documents and assert byte-stable
   pixel_page_compile.py --verify and --census parity as separate runs
-  (scratch/temp only, zero leftover artifacts). Status: PLANNED
+  (scratch/temp only, zero leftover artifacts). Status: LANDED
 - Rung R031: Property-based round-trip fuzzing for Document <-> JSON
   persistence and Blueprint <-> Author <-> pixel_page_spec equivalence.
-  Status: PLANNED
+  Status: LANDED
 - Rung R032: Property-based determinism & geometry invariants for
   export_svg, export_bundle, and placed_bbox transforms under arbitrary
-  layer/keyframe/matrix trees. Status: PLANNED
+  layer/keyframe/matrix trees. Status: LANDED
 - Rung R033: Gate atomicity & negative-property fuzzer — prove invalid
   widget counts (>32), pool overflow (>1024 B), CLR overflow (>8), OOB
   rects, and disallowed actions fail closed before emitting sidecars.
-  Status: PLANNED
+  Status: LANDED
 - Rung R034: Coverage-branch hardening pass (pytest-cov) closing
   untested error and edge paths uncovered across flashx_author,
-  flashx_author_blueprint, and flashx_author_preview. Status: PLANNED
+  flashx_author_blueprint, and flashx_author_preview. Status: LANDED
 
 ## Arc 3 — Bidirectional GUI <-> AI bridge (R035-R040, chartered 2026-12-20)
 
 - Rung R035: Decompiler — convert pixel_page_spec.json back into a
   valid flashx_author_blueprint.json with byte-stable re-export parity.
-  Status: PLANNED
+  Status: LANDED
 - Rung R036: IR decompiler — extract flashx_author_blueprint.json from a
   flashx_ir.Document so human-edited shell scenes round-trip into AI
-  blueprints. Status: PLANNED
+  blueprints. Status: LANDED
 - Rung R037: Safe-frame overlay (256x200 / 240x200 pixel-page guide) in
   flashx_shell stage renderer with deterministic golden-master coverage.
-  Status: PLANNED
+  Status: LANDED
 - Rung R038: Live Author.budget() capacity indicator widget in
   flashx_shell status/properties chrome (widgets/32, pool/1024, clr/8).
-  Status: PLANNED
+  Status: LANDED
 - Rung R039: One-click Export -> .rts.png + live ASCII preview hook in
   flashx_shell bridge routed through canonical flashx_author gates.
-  Status: PLANNED
+  Status: LANDED
 - Rung R040: End-to-end GUI <-> AI round-trip integration test (edit in
   shell -> blueprint -> Author -> pixel_page_spec -> .rts.png --verify
-  and --census separate passes). Status: PLANNED
+  and --census separate passes). Status: LANDED
 
 ## Arc 4 — Geometry OS .rts.png app catalog (R041-R046, chartered 2026-12-20)
 
@@ -176,6 +176,50 @@ receipt in scratch.
   within 256x200 click-coordinate envelope). Status: PLANNED
 - Rung R046: examples/palette_studio (.rts.png 24-bit RGB swatch &
   contrast previewer exercising RGB emitter forwarding). Status: PLANNED
+
+## Arc 7 — ASCII authoring bridge (R047-R049, chartered 2026-12-22; executes after Arc 4 is LANDED)
+
+AI/human spatial authoring without pixel arithmetic, plus a token-efficient
+dogfood control surface. LAWS (binding on every rung of this arc):
+- 64x25 grid ONLY (4 px/col x 8 px/row — exact integer lattice into the
+  256x200 stage). No 80x24 mode (256/80 = 3.2 non-integer: rounding
+  collisions — the exact failure mode this arc eliminates).
+- MAILBOX_MAX right-edge trap (pinned from source): widget law is
+  x + w <= 255 (flashx_author.py MAILBOX_MAX), and the previewer maps
+  x1 = (x+w)*64//256 - 1, so x+w = 255 -> column 62 and column 63 is
+  UNREACHABLE by any legal rect. Drawable columns are 0..62 with
+  max x+w = 252 (252*64//256 - 1 = 62: exact lossless round-trip).
+- ASCII is an authoring skin, never a second validator: every compiled
+  artifact routes through from_blueprint() (flashx_author_blueprint.py)
+  canonical gates — colors, nav_x_slots, and api:* bindings live in a
+  companion JSON metadata block; zero parallel validators.
+
+- Rung R047: src/flashx_ascii_blueprint.py — parse a 64x25 .ascii layout
+  (+---+ boxes, [A-Z0-9] action labels, companion JSON metadata header for
+  color=[r,g,b]/page names/api bindings) into a blueprint dict routed
+  through from_blueprint(). Falsifiable gate: exact lossless round-trip
+  property test — compile_ascii then render_page_ascii reproduces the
+  input grid for generated layouts (Hypothesis; fuzz artifacts in
+  tempfile.TemporaryDirectory(prefix="flashx_fuzz_") only). LOCKED
+  INTERFACE for R048: compile_ascii(text) -> Author-ready blueprint dict.
+  Deliberately not added: 80x24 mode, multi-grid scaling, pixel-level
+  widget label placement (labels render via existing previewer logic).
+  Status: PLANNED
+- Rung R048: ASCII-first control bridge over any compiled blueprint —
+  stdlib http.server: GET /view (render_page_ascii 64x25 with per-widget
+  [A-Z0-9] labels for the current page), GET /state (JSON), POST
+  /control {"label"} -> whitelisted api:* handler or page flip; unknown
+  label MUST return 400 fail-closed; side-effecting actions idempotent
+  under retry. LOCKED INTERFACE: consumes compile_ascii() from R047 and
+  the blueprint api map; no .factory/ mutations; scratch port binding via
+  loopback only. Status: PLANNED
+- Rung R049: Verifier count-drift brake — record the `pytest
+  --collect-only -q` test count at the LANDED commit in every new
+  receipt, and extend check_ticket.py (lane-parameterized, shared
+  machinery) to flag a receipt suite count exceeding the landed-commit
+  collected count as a receipt-accuracy finding (measured on flashx:
+  worktree receipts reported 627/639/619 vs 613 landed). No change to
+  RED/GREEN/SUITE gate semantics. Status: PLANNED
 
 ## Arc 6 — Gray Zone (PARKED until Arcs 3-5 land)
 
