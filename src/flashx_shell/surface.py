@@ -48,7 +48,7 @@ from flashx_shell.selection import selection_payload
 from flashx_shell.timeline import FRAME_WINDOW
 from flashx_shell.tools import TOOLS, options_for
 
-__all__ = ["surface_html", "BRIDGE_CLIENT_JS", "STAGE_WIRING_JS", "PANEL_WIRING_JS", "TIMELINE_WIRING_JS"]
+__all__ = ["surface_html", "BRIDGE_CLIENT_JS", "STAGE_WIRING_JS", "PANEL_WIRING_JS", "TIMELINE_WIRING_JS", "RTS_PANEL_WIRING_JS"]
 
 
 def _fmt(v: float) -> str:
@@ -631,6 +631,61 @@ PANEL_WIRING_JS = (
     "    document.addEventListener(\"DOMContentLoaded\", wire);"
     "  } else {"
     "    wire();"
+    "  }"
+    "})();"
+)
+
+# rung039: the .rts.png export + ASCII-preview wiring page script.
+# DELIBERATELY NOT EMBEDDED in surface_html (the golden surface bytes are
+# FROZEN byte-stable — MUST-NOT-TOUCH): app.py injects it as an
+# additional UserScript (rung014 pattern). The script builds its own
+# chrome at runtime — the "export .rts.png" button appended to the
+# existing .file-actions row (sends the rung039 "export_rts" bridge
+# command) and the <pre id="ascii-preview"> pane refreshed through
+# window.fxApplyAscii, which app.py's reply hook invokes with every
+# "ascii" payload (preview_ascii reply -> pane text, no reload). The
+# preview request rides the re-render loop: the v1 shell reloads the
+# full surface on every change, so the freshly injected script re-asks
+# preview_ascii on every page (re)install. The fxRtsWired guard makes a
+# double install (UserScript + any future embedding) a no-op.
+RTS_PANEL_WIRING_JS = (
+    "(function () {"
+    "  if (window.fxRtsWired) { return; }"
+    "  window.fxRtsWired = true;"
+    "  var DOC_PATH = \"flashx_document.json\";"
+    "  function send(cmd, args) {"
+    "    if (window.sendCommand) { window.sendCommand(cmd, args); }"
+    "  }"
+    "  window.fxApplyAscii = function (text) {"
+    "    var pane = document.getElementById(\"ascii-preview\");"
+    "    if (pane) { pane.textContent = text; }"
+    "  };"
+    "  function install() {"
+    "    var props = document.getElementById(\"props\");"
+    "    if (!props) { return; }"
+    "    var pane = document.getElementById(\"ascii-preview\");"
+    "    if (!pane) {"
+    "      pane = document.createElement(\"pre\");"
+    "      pane.id = \"ascii-preview\";"
+    "      pane.className = \"ascii-preview\";"
+    "      props.appendChild(pane);"
+    "    }"
+    "    var actions = props.querySelector(\".file-actions\");"
+    "    if (actions && !document.getElementById(\"rts-export\")) {"
+    "      var btn = document.createElement(\"button\");"
+    "      btn.id = \"rts-export\";"
+    "      btn.textContent = \"export .rts.png\";"
+    "      btn.addEventListener(\"click\", function () {"
+    "        send(\"export_rts\", { path: DOC_PATH.replace(/\\.json$/, \".rts.png\") });"
+    "      });"
+    "      actions.appendChild(btn);"
+    "    }"
+    "    send(\"preview_ascii\", {});"
+    "  }"
+    "  if (document.readyState === \"loading\") {"
+    "    document.addEventListener(\"DOMContentLoaded\", install);"
+    "  } else {"
+    "    install();"
     "  }"
     "})();"
 )

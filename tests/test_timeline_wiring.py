@@ -103,6 +103,12 @@ else:
         # bridge command — the locked-contract "budget" read (ticket
         # contract; every rung012 handler stays untouched).
         "budget",
+        # rung039: one-click Export -> .rts.png + the live ASCII preview
+        # hook add exactly TWO bridge commands — the locked-contract
+        # "export_rts" pipeline and "preview_ascii" read (ticket
+        # contract; every rung012 handler stays untouched).
+        "export_rts",
+        "preview_ascii",
     }
 
     # ------------------------------------------------------------------

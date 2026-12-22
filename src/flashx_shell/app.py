@@ -25,6 +25,7 @@ happens at import time; main() is the entrypoint.
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 
 from flashx_ir import Document
@@ -32,6 +33,7 @@ from flashx_ir.persistence import FormatError, load as _load_document
 from flashx_shell.surface import (
     BRIDGE_CLIENT_JS,
     PANEL_WIRING_JS,
+    RTS_PANEL_WIRING_JS,
     STAGE_WIRING_JS,
     TIMELINE_WIRING_JS,
     surface_html,
@@ -137,13 +139,28 @@ def wire_bridge(webview, ctx) -> None:
             else str(payload)
         )
         doc, state = ctx["doc"], ctx["state"]
-        doc2, state2, changed, _reply = _bridge.decode_and_dispatch(doc, raw, state)
+        doc2, state2, changed, reply = _bridge.decode_and_dispatch(doc, raw, state)
         ctx["doc"], ctx["state"] = doc2, state2
         if changed:
             # v1 re-render: full-document reload, no incremental DOM
             webview.load_html(
                 surface_html(doc2, **_bridge.surface_args(doc2, state2)), None
             )
+        else:
+            # rung039: query replies carry the live ASCII preview hook —
+            # when the reply has an "ascii" payload (preview_ascii), hand
+            # it to the page's fxApplyAscii (rung039 PANEL_WIRING_JS) so
+            # the pane updates WITHOUT a full-document reload.
+            ascii_text = None
+            try:
+                ascii_text = json.loads(reply).get("ascii")
+            except (ValueError, AttributeError):
+                ascii_text = None
+            if isinstance(ascii_text, str):
+                webview.run_javascript(
+                    "window.fxApplyAscii(" + json.dumps(ascii_text) + ");",
+                    None, None,
+                )
         return False
 
     # rung017 (item 2, CRITICAL): the WebKit6 API shapes are —
@@ -165,6 +182,12 @@ def wire_bridge(webview, ctx) -> None:
     manager.register_script_message_handler("flashx")
     manager.connect("script-message-received::flashx", _on_script_message)
     manager.add_script(_user_script(BRIDGE_CLIENT_JS))
+    # rung039: the .rts.png export + ASCII-preview wiring is injected as
+    # an additional UserScript — deliberately NOT embedded in the
+    # (byte-frozen golden) surface HTML; it builds its own chrome at
+    # runtime and its reply hook (fxApplyAscii) is fed by
+    # _on_script_message's ascii relay above.
+    manager.add_script(_user_script(RTS_PANEL_WIRING_JS))
     # rung014: the stage wiring (pointer/keyboard -> tool_drag_* /
     # select_click / select_marquee / key_delete / key_escape) is
     # injected alongside the bridge client — the same script is embedded

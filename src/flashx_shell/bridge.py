@@ -54,12 +54,23 @@ selection, rung010 persistence.
 from __future__ import annotations
 
 import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from flashx_author import budget_from_spec
+from flashx_author_preview import render_spec_ascii
 from flashx_ir import Keyframe, LibrarySymbol, Timeline
-from flashx_ir.export_pixel_page import export_pixel_page_spec
+from flashx_ir.export_pixel_page import (
+    _DEFAULT_GLYPH_REPO,
+    compile_rts as _compile_rts,
+    export_pixel_page_spec,
+)
 from flashx_ir.export_svg import export_svg as _export_svg
 from flashx_ir.persistence import canonical_text, load as _fx_load, save as _fx_save
 from flashx_ir.model import Document
@@ -610,6 +621,85 @@ def _h_budget(doc: Document, args: Dict[str, Any], state: EditState):
     return doc, state, False, {"budget": budget}
 
 
+# ----------------------------------------------------------------------
+# rung039: one-click Export -> .rts.png + live ASCII preview hook.
+#
+# Locked contract 2 (Arc 3 batch rung038/039/040). The export pipeline
+# is FAIL-CLOSED: the spec is staged in a temp dir, gated through the
+# canonical compiler (--verify, then --census as a SEPARATE invocation —
+# lane law), compiled with compile_rts, and ONLY THEN placed at the
+# user-visible path. On any gate/compile failure the handler replies
+# {"ok": false, "error": ...} via the additive `extra` envelope and
+# writes nothing at the user path.
+# ----------------------------------------------------------------------
+def _compiler_pass(compiler: Path, spec_path: Path, mode: str):
+    """ONE pixel_page_compile.py invocation for gate `mode` ("verify" or
+    "census"). Lane law: --verify and --census are ALWAYS separate
+    invocations, never chained into one run. Module-level so tests can
+    monkeypatch a recorder."""
+    return subprocess.run(
+        [sys.executable, str(compiler), "--spec", str(spec_path), f"--{mode}"],
+        capture_output=True, text=True, timeout=120,
+    )
+
+
+def _h_export_rts(doc: Document, args: Dict[str, Any], state: EditState):
+    path = _str("export_rts", "path", args.get("path"))
+    spec = export_pixel_page_spec(doc)
+    repo = Path(os.environ.get("FLASHX_GLYPH_REPO", str(_DEFAULT_GLYPH_REPO)))
+    compiler = repo / "programs" / "pixel_page_compile.py"
+    if not compiler.exists():
+        return doc, state, False, {
+            "ok": False,
+            "error": f"pixel_page toolchain missing: {compiler}",
+        }
+    try:
+        with tempfile.TemporaryDirectory(prefix="flashx_fuzz_") as td:
+            tdir = Path(td)
+            spec_path = tdir / "export_spec.json"
+            spec_path.write_text(
+                json.dumps(spec, sort_keys=True, indent=2, allow_nan=False)
+                + "\n",
+                encoding="utf-8",
+            )
+            for mode in ("verify", "census"):
+                run = _compiler_pass(compiler, spec_path, mode)
+                if run.returncode != 0:
+                    tail = ((run.stderr or "") + (run.stdout or "")).strip()[-400:]
+                    return doc, state, False, {
+                        "ok": False,
+                        "error": f"{mode} gate failed (rc={run.returncode}): {tail}",
+                    }
+            staged = tdir / "staged.rts.png"
+            _compile_rts(spec_path, staged)
+            if not staged.exists() or staged.stat().st_size == 0:
+                return doc, state, False, {
+                    "ok": False,
+                    "error": "compile_rts produced no .rts.png bytes",
+                }
+            shutil.copyfile(staged, path)
+    except Exception as exc:
+        return doc, state, False, {
+            "ok": False,
+            "error": f"export_rts failed: {type(exc).__name__}: {exc}",
+        }
+    return doc, state, False, {
+        "ok": True, "out": path, "verify": "pass", "census": "pass",
+    }
+
+
+def _h_preview_ascii(doc: Document, args: Dict[str, Any], state: EditState):
+    """rung039: live ASCII preview hook — the EXISTING public
+    flashx_author_preview.render_spec_ascii entry point on the emitted
+    spec; no preview re-implementation in the shell. READ-ONLY."""
+    if args:
+        raise BridgeError(
+            "preview_ascii", f"preview_ascii takes no args, got {sorted(args)!r}"
+        )
+    ascii_text = render_spec_ascii(export_pixel_page_spec(doc))
+    return doc, state, False, {"ascii": ascii_text}
+
+
 _HANDLERS: Dict[str, Callable] = {
     "tool_select": _h_tool_select,
     "select_click": _h_select_click,
@@ -637,6 +727,8 @@ _HANDLERS: Dict[str, Callable] = {
     "key_delete": _h_key_delete,
     "key_escape": _h_key_escape,
     "budget": _h_budget,
+    "export_rts": _h_export_rts,
+    "preview_ascii": _h_preview_ascii,
 }
 
 
