@@ -456,13 +456,13 @@
       "commit": "a77b821946d3"
     },
     "rung042": {
-      "status": "OPEN",
+      "status": "IN_PROGRESS",
       "title": "Arc 4 / R042: examples/process_monitor (.rts.png tabbed CPU/tile/box monitor)",
       "ticket": ".factory/tickets/rung042.md",
       "receipt": ".factory/receipts/rung042_RECEIPT.md",
-      "claimed_by": null,
+      "claimed_by": "flashx-builder",
       "opened": "2026-12-22T03:34:39.842207+00:00",
-      "claimed_at": null,
+      "claimed_at": "2026-12-23T06:51:00.371779+00:00",
       "landed_at": null,
       "commit": null
     }
