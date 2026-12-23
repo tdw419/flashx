@@ -15,10 +15,20 @@ Stage 1 proof: typing in the nested editor, clicking ASSEMBLE
 new tile live in SLOT:user_prog. Stage 2 (glyph-in-glyph assembler)
 and Stage 3 (fixed-point self-assembly) are geometry_os arcs.
 
-Budget: 3 scaffold pages (15) + 3 app_slots (9) + 3 footer-strip
-widgets = 27/60. Endpoints: 6 (wm.open/close x3) + 1 (glyph.assemble)
-= 7/8. All three pages share ONE dock footprint + button-strip
-geometry (deterministic app_slot strip) -> low cross-page clear rects.
+Stage 1.5 (declared here, wired by a glyph-lane rung): SYNTHESIZE on
+the EDIT page fires api:glyph.synthesize — the pump route that will
+census the EDIT child text buffer (rung453/454 mount-census
+mechanism), feed it to the rung451-462 synthesis chain
+(prompt -> .glyph -> census-verify), then run the result through the
+rung463 glyph.assemble host handler and mount it in SLOT:user_prog.
+Declared UI-first per the ASSEMBLE precedent; no runtime changes.
+
+Budget (flashx_author check --json, authoritative): 25/60 widgets
+across 3 scaffold pages + 3 app_slots + 4 footer-strip widgets.
+Endpoints: 6 (wm.open/close x3) + glyph.assemble + glyph.synthesize
+= 8/8 (compile-time cap reached). All three pages share ONE dock
+footprint + button-strip geometry (deterministic app_slot strip)
+-> low cross-page clear rects.
 
 Validate:  PYTHONPATH=src python3 -m flashx_author check examples/glyph_studio.py --json
 Compile:   PYTHONPATH=src FLASHX_GLYPH_REPO=<geometry_os_glyph> \
@@ -50,10 +60,14 @@ def build() -> Author:
                              color={"edit": C_EDITOR, "run": C_PROG,
                                     "inspect": C_CONSOLE}[name])
 
-    # EDIT: the one trigger that makes Stage 1 live (host pump calls
-    # glyph_assemble_words after rung450; glyph_asm.rts.png after Stage 2)
+    # EDIT: the two triggers that make Stage 1 + Stage 1.5 live. ASSEMBLE
+    # is wired (host pump calls glyph_assemble_words, rung463 route).
+    # SYNTHESIZE declares the prompt->glyph contract (api:glyph.synthesize,
+    # pump route to be wired by a glyph-lane rung; see docstring Stage 1.5).
     pages["edit"].widget("btn", "ASSEMBLE", action="api:glyph.assemble",
                          rect=(8, STRIP_Y, 76, 14), color=C_ACTIVE)
+    pages["edit"].widget("btn", "SYNTHESIZE", action="api:glyph.synthesize",
+                         rect=(92, STRIP_Y, 88, 14), color=C_EDITOR)
 
     # RUN / INSPECT: captions share the same strip rect (clear-rect law)
     pages["run"].widget("txt", "live output tile - user_prog.rts.png",
