@@ -1,0 +1,354 @@
+{
+  "width": 255,
+  "height": 200,
+  "nav_tabs": [
+    "ROOT",
+    "DIR"
+  ],
+  "nav_colors": {
+    "active": [
+      46,
+      139,
+      87
+    ],
+    "sibling": [
+      105,
+      105,
+      105
+    ]
+  },
+  "pages": [
+    {
+      "name": "root",
+      "active_tab": "ROOT",
+      "widgets": [
+        {
+          "type": "header",
+          "text": "FILE BROWSER",
+          "rect": [
+            8,
+            26,
+            110,
+            12
+          ],
+          "color": [
+            25,
+            42,
+            86
+          ],
+          "action": "page:root"
+        },
+        {
+          "type": "card",
+          "text": "DIR DOCS",
+          "rect": [
+            8,
+            42,
+            150,
+            12
+          ],
+          "color": [
+            80,
+            80,
+            80
+          ],
+          "action": "page:root"
+        },
+        {
+          "type": "card",
+          "text": "DIR IMG",
+          "rect": [
+            8,
+            58,
+            150,
+            12
+          ],
+          "color": [
+            80,
+            80,
+            80
+          ],
+          "action": "page:root"
+        },
+        {
+          "type": "card",
+          "text": "DIR SYS",
+          "rect": [
+            8,
+            74,
+            150,
+            12
+          ],
+          "color": [
+            80,
+            80,
+            80
+          ],
+          "action": "page:root"
+        },
+        {
+          "type": "text",
+          "text": "FILE README.TXT",
+          "rect": [
+            8,
+            90,
+            150,
+            12
+          ],
+          "color": [
+            60,
+            60,
+            60
+          ],
+          "action": "page:root"
+        },
+        {
+          "type": "text",
+          "text": "FILE BOOT.CFG",
+          "rect": [
+            8,
+            106,
+            150,
+            12
+          ],
+          "color": [
+            60,
+            60,
+            60
+          ],
+          "action": "page:root"
+        },
+        {
+          "type": "text",
+          "text": "FILE APP.EXE",
+          "rect": [
+            8,
+            122,
+            150,
+            12
+          ],
+          "color": [
+            60,
+            60,
+            60
+          ],
+          "action": "page:root"
+        },
+        {
+          "type": "button",
+          "text": "UP",
+          "rect": [
+            8,
+            140,
+            50,
+            16
+          ],
+          "color": [
+            105,
+            105,
+            105
+          ],
+          "action": "api:fb.up"
+        },
+        {
+          "type": "button",
+          "text": "INTO",
+          "rect": [
+            62,
+            140,
+            50,
+            16
+          ],
+          "color": [
+            105,
+            105,
+            105
+          ],
+          "action": "api:fb.up"
+        },
+        {
+          "type": "text",
+          "text": "FILE BROWSER V1 (READ-ONLY)",
+          "rect": [
+            8,
+            186,
+            140,
+            12
+          ],
+          "color": [
+            220,
+            220,
+            220
+          ],
+          "action": "page:root"
+        }
+      ]
+    },
+    {
+      "name": "dir",
+      "active_tab": "DIR",
+      "widgets": [
+        {
+          "type": "header",
+          "text": "FILE BROWSER",
+          "rect": [
+            8,
+            26,
+            110,
+            12
+          ],
+          "color": [
+            25,
+            42,
+            86
+          ],
+          "action": "page:dir"
+        },
+        {
+          "type": "card",
+          "text": "DIR SRC",
+          "rect": [
+            8,
+            42,
+            150,
+            12
+          ],
+          "color": [
+            80,
+            80,
+            80
+          ],
+          "action": "page:dir"
+        },
+        {
+          "type": "card",
+          "text": "DIR INC",
+          "rect": [
+            8,
+            58,
+            150,
+            12
+          ],
+          "color": [
+            80,
+            80,
+            80
+          ],
+          "action": "page:dir"
+        },
+        {
+          "type": "text",
+          "text": "FILE MAIN.C",
+          "rect": [
+            8,
+            74,
+            150,
+            12
+          ],
+          "color": [
+            60,
+            60,
+            60
+          ],
+          "action": "page:dir"
+        },
+        {
+          "type": "text",
+          "text": "FILE DRAW.C",
+          "rect": [
+            8,
+            90,
+            150,
+            12
+          ],
+          "color": [
+            60,
+            60,
+            60
+          ],
+          "action": "page:dir"
+        },
+        {
+          "type": "text",
+          "text": "FILE NOTES.TXT",
+          "rect": [
+            8,
+            106,
+            150,
+            12
+          ],
+          "color": [
+            60,
+            60,
+            60
+          ],
+          "action": "page:dir"
+        },
+        {
+          "type": "text",
+          "text": "FILE MAKEFILE",
+          "rect": [
+            8,
+            122,
+            150,
+            12
+          ],
+          "color": [
+            60,
+            60,
+            60
+          ],
+          "action": "page:dir"
+        },
+        {
+          "type": "button",
+          "text": "UP",
+          "rect": [
+            8,
+            140,
+            50,
+            16
+          ],
+          "color": [
+            105,
+            105,
+            105
+          ],
+          "action": "api:fb.up"
+        },
+        {
+          "type": "button",
+          "text": "INTO",
+          "rect": [
+            62,
+            140,
+            50,
+            16
+          ],
+          "color": [
+            34,
+            139,
+            34
+          ],
+          "action": "api:fb.into"
+        },
+        {
+          "type": "text",
+          "text": "FILE BROWSER V1 (READ-ONLY)",
+          "rect": [
+            8,
+            186,
+            140,
+            12
+          ],
+          "color": [
+            220,
+            220,
+            220
+          ],
+          "action": "page:dir"
+        }
+      ]
+    }
+  ]
+}
