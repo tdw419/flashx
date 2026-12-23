@@ -1,0 +1,377 @@
+{
+  "width": 255,
+  "height": 200,
+  "nav_tabs": [
+    "CPU",
+    "TILE",
+    "BOX"
+  ],
+  "nav_colors": {
+    "active": [
+      46,
+      139,
+      87
+    ],
+    "sibling": [
+      105,
+      105,
+      105
+    ]
+  },
+  "pages": [
+    {
+      "name": "cpu",
+      "active_tab": "CPU",
+      "widgets": [
+        {
+          "type": "header",
+          "text": "CPU MONITOR",
+          "rect": [
+            8,
+            26,
+            110,
+            12
+          ],
+          "color": [
+            25,
+            42,
+            86
+          ],
+          "action": "page:cpu"
+        },
+        {
+          "type": "card",
+          "text": "LOAD 042",
+          "rect": [
+            8,
+            42,
+            150,
+            12
+          ],
+          "color": [
+            80,
+            80,
+            80
+          ],
+          "action": "page:cpu"
+        },
+        {
+          "type": "card",
+          "text": "TEMP 058C",
+          "rect": [
+            8,
+            58,
+            150,
+            12
+          ],
+          "color": [
+            60,
+            60,
+            60
+          ],
+          "action": "page:cpu"
+        },
+        {
+          "type": "card",
+          "text": "PROCS 0031",
+          "rect": [
+            8,
+            74,
+            150,
+            12
+          ],
+          "color": [
+            80,
+            80,
+            80
+          ],
+          "action": "page:cpu"
+        },
+        {
+          "type": "card",
+          "text": "UPTIME 0142H",
+          "rect": [
+            8,
+            90,
+            150,
+            12
+          ],
+          "color": [
+            60,
+            60,
+            60
+          ],
+          "action": "page:cpu"
+        },
+        {
+          "type": "button",
+          "text": "SAMPLE",
+          "rect": [
+            8,
+            140,
+            50,
+            16
+          ],
+          "color": [
+            178,
+            34,
+            34
+          ],
+          "action": "api:pm.cpu.sample"
+        },
+        {
+          "type": "text",
+          "text": "PROCESS MONITOR V1",
+          "rect": [
+            8,
+            186,
+            140,
+            12
+          ],
+          "color": [
+            220,
+            220,
+            220
+          ],
+          "action": "page:cpu"
+        }
+      ]
+    },
+    {
+      "name": "tile",
+      "active_tab": "TILE",
+      "widgets": [
+        {
+          "type": "header",
+          "text": "TILE MONITOR",
+          "rect": [
+            8,
+            26,
+            110,
+            12
+          ],
+          "color": [
+            25,
+            42,
+            86
+          ],
+          "action": "page:tile"
+        },
+        {
+          "type": "card",
+          "text": "TILES 0009",
+          "rect": [
+            8,
+            42,
+            150,
+            12
+          ],
+          "color": [
+            80,
+            80,
+            80
+          ],
+          "action": "page:tile"
+        },
+        {
+          "type": "card",
+          "text": "DIRTY 0002",
+          "rect": [
+            8,
+            58,
+            150,
+            12
+          ],
+          "color": [
+            60,
+            60,
+            60
+          ],
+          "action": "page:tile"
+        },
+        {
+          "type": "card",
+          "text": "CLRQ 0000",
+          "rect": [
+            8,
+            74,
+            150,
+            12
+          ],
+          "color": [
+            80,
+            80,
+            80
+          ],
+          "action": "page:tile"
+        },
+        {
+          "type": "card",
+          "text": "FRAMES 0127",
+          "rect": [
+            8,
+            90,
+            150,
+            12
+          ],
+          "color": [
+            60,
+            60,
+            60
+          ],
+          "action": "page:tile"
+        },
+        {
+          "type": "button",
+          "text": "SAMPLE",
+          "rect": [
+            8,
+            140,
+            50,
+            16
+          ],
+          "color": [
+            25,
+            25,
+            112
+          ],
+          "action": "api:pm.tile.sample"
+        },
+        {
+          "type": "text",
+          "text": "PROCESS MONITOR V1",
+          "rect": [
+            8,
+            186,
+            140,
+            12
+          ],
+          "color": [
+            220,
+            220,
+            220
+          ],
+          "action": "page:tile"
+        }
+      ]
+    },
+    {
+      "name": "box",
+      "active_tab": "BOX",
+      "widgets": [
+        {
+          "type": "header",
+          "text": "BOX MONITOR",
+          "rect": [
+            8,
+            26,
+            110,
+            12
+          ],
+          "color": [
+            25,
+            42,
+            86
+          ],
+          "action": "page:box"
+        },
+        {
+          "type": "card",
+          "text": "BOXES 0004",
+          "rect": [
+            8,
+            42,
+            150,
+            12
+          ],
+          "color": [
+            80,
+            80,
+            80
+          ],
+          "action": "page:box"
+        },
+        {
+          "type": "card",
+          "text": "LINKS 0003",
+          "rect": [
+            8,
+            58,
+            150,
+            12
+          ],
+          "color": [
+            60,
+            60,
+            60
+          ],
+          "action": "page:box"
+        },
+        {
+          "type": "card",
+          "text": "SYNC 0441",
+          "rect": [
+            8,
+            74,
+            150,
+            12
+          ],
+          "color": [
+            80,
+            80,
+            80
+          ],
+          "action": "page:box"
+        },
+        {
+          "type": "card",
+          "text": "ERRS 0000",
+          "rect": [
+            8,
+            90,
+            150,
+            12
+          ],
+          "color": [
+            60,
+            60,
+            60
+          ],
+          "action": "page:box"
+        },
+        {
+          "type": "button",
+          "text": "SAMPLE",
+          "rect": [
+            8,
+            140,
+            50,
+            16
+          ],
+          "color": [
+            34,
+            139,
+            34
+          ],
+          "action": "api:pm.box.sample"
+        },
+        {
+          "type": "text",
+          "text": "PROCESS MONITOR V1",
+          "rect": [
+            8,
+            186,
+            140,
+            12
+          ],
+          "color": [
+            220,
+            220,
+            220
+          ],
+          "action": "page:box"
+        }
+      ]
+    }
+  ]
+}
