@@ -23,20 +23,27 @@ host KVM/QEMU stack already receipted on this machine (adjudicated
 Pages:
   FLEET    — guest rows with BOOT (api:vm.boot): alpine-kvm (the receipted
              rung304 guest), riscv64 (qemu-system-riscv64), windows11.
-  CONTROL  — PAUSE (api:vm.pause), SNAP (api:vm.snapshot),
-             ISO (api:vm.iso) for the focused guest + viewport caption.
-             Every control-page widget sits at exactly a fleet-page
-             footprint (shared geometry law → 0 cross-page clear rects).
-             RESET/RESUME are reserved endpoints for the wiring rung's
-             contract (endpoint cap 8 forbids them here).
+  CONTROL  — PAUSE (api:vm.pause), SNAP (api:vm.snapshot), ISO (api:vm.iso)
+             for the focused guest, plus RESET/RESUME below the row grid.
+             Every grid widget sits at exactly a fleet-page footprint
+             (shared geometry law → near-zero cross-page clear rects);
+             RESET/RESUME add 2 fleet-page clear rects (well under cap).
+
+Endpoint accounting (measured live via build().budget()): vm_manager has
+NO app_slot, so scaffold contributes ZERO wm endpoints (those come from
+app_slot children). Endpoints = vm.boot + vm.pause + vm.snapshot +
+vm.iso + vm.reset + vm.resume = 6/8, with 2 slots reserved for the
+pump-wiring rung's contract (e.g. api:vm.console focus). All vm.*
+endpoints are DECLARED here and wired by a glyph-lane pump rung (same
+UI-first precedent as glyph_studio's ASSEMBLE); clicking before the pump
+route lands fails closed (no route in host table) — by design.
 
 Guest framebuffer renders via dbus_tenant_surface (rung272/304) — NOT an
 app_slot (app_slot mounts .rts.png glyph programs; guest pixels arrive on
 the dbus surface). The viewport caption marks where that surface docks.
 
-Budget (flashx_author check --json, authoritative): 2 pages, 24/60
-widgets, endpoints = 4 (wm.open/close x2) + vm.boot + vm.pause +
-vm.snapshot + vm.iso = 8/8 (compile-time cap reached).
+Budget (flashx_author check --json, authoritative): 2 pages, 26/60
+widgets, 6/8 api endpoints, clear_rects_per_page [2, 0] (max 8).
 
 Validate:  PYTHONPATH=src python3 -m flashx_author check examples/vm_manager.py --json
 Compile:   PYTHONPATH=src FLASHX_GLYPH_REPO=<geometry_os_glyph> \
@@ -95,4 +102,10 @@ def build() -> Author:
         rect=(8, 154, 170, 10), color=C_TEXT)
     pages["control"].widget("btn", "ISO", action="api:vm.iso",
                             rect=(180, 140, 52, 14), color=C_HOLD)
+
+    # below the row grid: lifecycle pair on the 2 spare endpoint slots
+    pages["control"].widget("btn", "RESET", action="api:vm.reset",
+                            rect=(8, 166, 64, 14), color=C_HOLD)
+    pages["control"].widget("btn", "RESUME", action="api:vm.resume",
+                            rect=(80, 166, 64, 14), color=C_HOLD)
     return a
