@@ -466,44 +466,44 @@
       "landed_at": "2026-12-23T07:42:24.996083+00:00",
       "commit": "c3b3c5f59c20"
     },
-    "43": {
-      "status": "OPEN",
+    "rung043": {
+      "status": "IN_PROGRESS",
       "title": "Arc 4 / R043: examples/glyph_inspector (.rts.png widget-table & Hilbert manifest inspector precursor for self-editing)",
       "ticket": ".factory/tickets/rung043.md",
-      "receipt": ".factory/receipts/43_RECEIPT.md",
-      "claimed_by": null,
+      "receipt": ".factory/receipts/rung043.md",
+      "claimed_by": "flashx-builder",
       "opened": "2026-12-23T07:54:13.437858+00:00",
-      "claimed_at": null,
+      "claimed_at": "2026-12-24T13:23:44.903420+00:00",
       "landed_at": null,
       "commit": null
     },
-    "44": {
+    "rung044": {
       "status": "OPEN",
       "title": "Arc 4 / R044: examples/network_status (.rts.png read-only loopback endpoint & interface monitor)",
       "ticket": ".factory/tickets/rung044.md",
-      "receipt": ".factory/receipts/44_RECEIPT.md",
+      "receipt": ".factory/receipts/rung044.md",
       "claimed_by": null,
       "opened": "2026-12-23T07:54:23.097433+00:00",
       "claimed_at": null,
       "landed_at": null,
       "commit": null
     },
-    "45": {
+    "rung045": {
       "status": "OPEN",
       "title": "Arc 4 / R045: examples/audio_mixer (.rts.png 4-channel control surface within 256x200 click-coordinate envelope)",
       "ticket": ".factory/tickets/rung045.md",
-      "receipt": ".factory/receipts/45_RECEIPT.md",
+      "receipt": ".factory/receipts/rung045.md",
       "claimed_by": null,
       "opened": "2026-12-23T07:54:23.138551+00:00",
       "claimed_at": null,
       "landed_at": null,
       "commit": null
     },
-    "46": {
+    "rung046": {
       "status": "OPEN",
       "title": "Arc 4 / R046: examples/palette_studio (.rts.png 24-bit RGB swatch & contrast previewer exercising RGB emitter forwarding)",
       "ticket": ".factory/tickets/rung046.md",
-      "receipt": ".factory/receipts/46_RECEIPT.md",
+      "receipt": ".factory/receipts/rung046.md",
       "claimed_by": null,
       "opened": "2026-12-23T07:54:23.179040+00:00",
       "claimed_at": null,
